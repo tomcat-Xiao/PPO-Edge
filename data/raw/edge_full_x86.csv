@@ -1,0 +1,5 @@
+tag,model,threads,n,p50_ms,p95_ms,p99_ms,mean_ms,throughput_per_s,macs,ns_per_mac_p50,params
+x86_policy_edge_t1,policy_edge.onnx,1,1000,0.065,0.0765,0.1379,0.0672,14873.8,368256,0.1765,165924
+x86_policy_edge_t4,policy_edge.onnx,4,1000,0.0713,0.0774,0.1235,0.0733,13644.1,368256,0.1936,165924
+x86_policy_small_t1,policy_small.onnx,1,1000,0.0592,0.0684,0.1465,0.0618,16168.3,266688,0.222,63972
+x86_predictor_h_t1,predictor_h.onnx,1,1000,0.0202,0.0225,0.0514,0.0209,47801.1,106080,0.1904,38764

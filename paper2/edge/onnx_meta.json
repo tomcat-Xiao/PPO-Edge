@@ -1,0 +1,144 @@
+{
+ "policy_edge.onnx": {
+  "ir_version": 7,
+  "opset": [
+   13
+  ],
+  "size_kb": 678.6,
+  "inputs": [
+   [
+    "weather",
+    [
+     1,
+     8,
+     3,
+     9
+    ]
+   ],
+   [
+    "state",
+    [
+     1,
+     27
+    ]
+   ],
+   [
+    "hist",
+    [
+     1,
+     5,
+     8,
+     3,
+     9
+    ]
+   ]
+  ],
+  "outputs": [
+   [
+    "mu",
+    [
+     1,
+     3
+    ]
+   ],
+   [
+    "value",
+    [
+     1
+    ]
+   ],
+   [
+    "cost_value",
+    [
+     1
+    ]
+   ]
+  ],
+  "n_nodes": 273,
+  "op_types": [
+   "Add",
+   "Concat",
+   "Constant",
+   "Conv",
+   "Div",
+   "Flatten",
+   "Gather",
+   "Gemm",
+   "GlobalAveragePool",
+   "MatMul",
+   "Mul",
+   "Relu",
+   "Reshape",
+   "Shape",
+   "Sigmoid",
+   "Slice",
+   "Sub",
+   "Tanh"
+  ],
+  "onnx_vs_torch_mu_maxabs": 3.725290298461914e-09,
+  "unrolled_vs_gru_mu_maxabs": 0.0,
+  "params": 165924,
+  "predictor_params": 38764,
+  "macs": 368256
+ },
+ "predictor_h.onnx": {
+  "ir_version": 7,
+  "opset": [
+   13
+  ],
+  "size_kb": 157.7,
+  "inputs": [
+   [
+    "frame",
+    [
+     1,
+     8,
+     3,
+     9
+    ]
+   ],
+   [
+    "h_in",
+    [
+     1,
+     48
+    ]
+   ]
+  ],
+  "outputs": [
+   [
+    "pred",
+    [
+     1,
+     108
+    ]
+   ],
+   [
+    "h_out",
+    [
+     1,
+     48
+    ]
+   ]
+  ],
+  "n_nodes": 59,
+  "op_types": [
+   "Add",
+   "Constant",
+   "Div",
+   "Gather",
+   "Gemm",
+   "MatMul",
+   "Mul",
+   "Relu",
+   "Reshape",
+   "Shape",
+   "Sigmoid",
+   "Slice",
+   "Sub",
+   "Tanh"
+  ],
+  "onnx_vs_torch_pred_maxabs": 1.4901161193847656e-08,
+  "onnx_vs_torch_h_maxabs": 1.4901161193847656e-08
+ }
+}

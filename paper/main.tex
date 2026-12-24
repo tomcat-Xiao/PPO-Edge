@@ -1,0 +1,112 @@
+\documentclass[preprint,12pt]{elsarticle}
+% ------------------------------------------------------------------
+%  Journal of Systems Architecture (Elsevier)
+%  Article type: Original research article
+%  Clean reading copy: single-column preprint layout, 12 pt.
+%  The review copy with line numbers is main_review.tex; both files
+%  share the same body.tex and differ only in the class options.
+% ------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,justification=justified}
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.05}
+% A handful of paragraphs carry long unbreakable strings (device paths,
+% code identifiers). The stretch below keeps them inside the text block
+% instead of running into the right margin; it changes line breaking only.
+\setlength{\emergencystretch}{3em}
+
+% At 12 pt in a single column the result matrices are large, so the stock
+% float limits would push them behind the reference list. These settings let
+% a float share a page with text.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\journal{Journal of Systems Architecture}
+
+% --- Highlights -----------------------------------------------------
+% JSA asks for 3--5 bullet points of at most 85 characters each. They
+% are typeset at the head of the front matter, immediately before the
+% abstract, on the first page of the PDF. The stock elsarticle
+% 'highlights' environment pushes them to a separate preliminary page;
+% the box-and-hook version below keeps them on the title page instead.
+\newsavebox{\jsahighlightsbox}
+\renewenvironment{highlights}{%
+  \global\setbox\jsahighlightsbox=\vbox\bgroup
+  \hsize=\textwidth\def\baselinestretch{1}%
+  \noindent{\large\bfseries Highlights}\par\vskip6pt\noindent\ignorespaces
+  \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}%
+}{%
+  \end{itemize}\egroup}
+\renewenvironment{abstract}{%
+  \global\setbox\absbox=\vbox\bgroup
+  \hsize=\textwidth\def\baselinestretch{1}%
+  \ifvoid\jsahighlightsbox\else\unvbox\jsahighlightsbox\vskip10pt\fi
+  \noindent\unskip\textbf{Abstract}\par\medskip\noindent\unskip\ignorespaces
+}{\egroup}
+
+\hypersetup{
+  pdftitle={Real-Time Edge Deployment of Safety-Shielded Reinforcement Learning for Weather-Modification UAVs: CPU, NPU, and Quantization Trade-offs},
+  pdfauthor={Qinghui Xiao, Jie Jia, Zhen Bin},
+  pdfsubject={Original research article, Journal of Systems Architecture},
+  pdfkeywords={weather modification; UAV; safety shielding; edge inference; NPU; quantization; RK3588}
+}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Real-Time Edge Deployment of Safety-Shielded Reinforcement Learning for Weather-Modification UAVs: CPU, NPU, and Quantization Trade-offs}
+
+\author[nh]{Qinghui Xiao}
+\author[nh]{Jie Jia\corref{cor1}}
+\ead{70582@nchu.edu.cn}
+\author[jx]{Zhen Bin\corref{cor2}}
+\ead{1823373407@qq.com}
+
+\cortext[cor1]{Corresponding author.}
+\cortext[cor2]{Corresponding author.}
+
+\address[nh]{Nanchang Hangkong University, Nanchang, Jiangxi, China}
+\address[jx]{Jiangxi Provincial Meteorological Bureau, Nanchang, Jiangxi, China}
+
+\begin{highlights}
+\item Deployed policy runs in 0.19 ms on one A76 core, 0.4\% of the 20 Hz period.
+\item NPU is 6.6x slower than the CPU on the same service path at 368 KMAC.
+\item INT8 reaches parity near 16M MAC, 43x this policy size.
+\item INT8 cuts minimum clearance 9.1\% (95\% CI $-13.0$ to $-5.4$) with equal success.
+\item One-way delay binds: 25 ms meets the 20 Hz budget, 50 ms misses on every step.
+\end{highlights}
+
+\begin{abstract}
+Airborne weather modification sends unmanned aircraft into airspace where icing, high liquid-water-content cores and wind shear can end the mission. A learned guidance policy behind a candidate-set safety shield is plausible, but its real-time behaviour has not been measured on the deployed service path. We characterise such a policy on an RK3588S board, asking what limits a 20\,Hz loop. The network has 165{,}924 parameters and 368{,}256 multiply-accumulates in a static ONNX graph. Over the service path, a Cortex-A76 thread runs in 0.191\,ms at the median, 0.206\,ms at the 99th percentile, 0.4\,\% of the 50\,ms period. On the same path the INT8 NPU needs 1.253\,ms, so the accelerator is 6.6 times slower than the CPU: for a sub-million-MAC policy, compute is not the bottleneck. A 0.37--64\,M MAC sweep locates the reversal: INT8 reaches parity at about 16\,M MAC and leads by 1.7 times at 64\,M MAC, while FP16 gains at most 2.7\,\%. The verdict is confined to lightweight policies of this class, not extrapolated to edge inference generally. Round trip at 20\,Hz is 5.15\,ms; a 25\,ms one-way delay meets the budget whereas 50\,ms misses on every step, and 10\,\% loss costs 9.8\,\% held actions with no timeouts. In closed loop, INT8 leaves 47 of 50 successes in both arms---no difference detected, equivalence not established---but cuts minimum clearance by 9.1\,\% (paired 95\,\% CI [$-13.0, -5.4$]\,\%), so quantisation is a safety-margin decision.
+\end{abstract}
+
+\begin{keyword}
+weather modification \sep UAV \sep safety shielding \sep edge inference \sep NPU \sep quantization \sep RK3588
+\end{keyword}
+
+\end{frontmatter}
+
+\input{body}
+
+\end{document}

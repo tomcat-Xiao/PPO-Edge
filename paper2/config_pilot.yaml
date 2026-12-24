@@ -1,0 +1,101 @@
+# Stage-A pilot configuration for paper 2 (AgI transport-aware release scheduling).
+# This file is deliberately separate from configs/default.yaml so that the
+# paper-1 reproduction path is untouched.
+
+seeding:
+  # --- transport model -----------------------------------------------------
+  K_h: 50.0            # m^2/s horizontal eddy diffusivity
+  K_z: 20.0            # m^2/s vertical eddy diffusivity
+  w_s: 0.02            # m/s effective settling velocity
+  eta: 0.10            # activation efficiency (fraction of released mass)
+  sigma0_h: 120.0      # m, initial horizontal puff scale (post burn-out)
+  sigma0_z: 60.0       # m, initial vertical puff scale
+  updraft: 0.25        # m/s mean in-cloud updraft
+  horizon_s: 900.0     # s, transport evaluation horizon
+  dt_s: 10.0           # s, evaluation step
+  mass_kg: 0.20        # kg per release (one burn-in-place flare)
+  # --- receptor definition ------------------------------------------------
+  lwc_min: 0.80        # g/m^3
+  temp_range: [-20.0, -4.0]
+  receptor_dx: 0.40
+  receptor_dy: 0.40
+  receptor_dz: 0.30
+  receptor_margin: 1.10
+  dose_threshold: 0.25
+  # --- forecast / planner --------------------------------------------------
+  n_members: 8
+  plan_members: 9      # 9 members: 5 gave a noisy ensemble-mean optimum (see pilot report)
+  plan_dt_s: 20.0
+  plan_stride_s: 15.0
+
+pilot:
+  methods: [geo_nearest, overhead, upwind_rule, mpc_perfect, mpc_forecast]
+  seeds: [101, 202, 303, 404, 505]
+  episodes_per_seed: 20      # 5 per lead level, balanced
+  lead_levels: [60, 120, 240, 480]
+  sigma_levels: [0.0, 0.2, 0.4]
+  bootstrap: 2000
+  bootstrap_seed: 20261223
+
+# --- Stage B: closed-loop, risk-sensitive release scheduling ----------------
+closedloop:
+  update_s: 60.0        # s, cadence of the on-board wind update
+  cvar_beta: 0.20       # lower-tail level of the CVaR objective
+  # observation noise (in-situ probe / cloud-drift wind)
+  obs_speed_rel: 0.08
+  obs_speed_abs: 0.20
+  obs_dir_deg: 5.0
+  drift_speed_rel: 0.15
+  drift_speed_abs: 0.30
+  drift_dir_deg: 10.0
+  # prior / process noise of the bias filter (per unit forecast sigma)
+  prior_speed_rel: 0.25
+  prior_dir_deg: 31.5
+  q_speed: 0.05
+  q_dir_deg: 1.5
+  # representativeness error (gust phase error is not a mean-wind bias)
+  rep_speed: 0.08
+  rep_dir_deg: 12.0
+  obs_window: 4         # in-situ samples averaged per update
+  obs_window_dt: 20.0   # s, spacing of those samples
+
+pilot_closedloop:
+  methods: [geo_nearest, mpc_mean_open, mpc_cvar_open, mpc_mean_closed, mpc_cvar_closed, mpc_perfect]
+  seeds: [101, 202, 303, 404, 505]
+  episodes_per_seed: 20
+  lead_levels: [60, 120, 240, 480]
+  sigma_levels: [0.2, 0.4]
+  bootstrap: 2000
+  bootstrap_seed: 20261223
+
+# --- Stage C: multiple releases + mass budget under a time-varying wind bias -
+multirelease:
+  windows_s: [0.0, 120.0, 240.0]      # release windows along the route
+  mass_grid: [0.0, 0.25, 0.5, 0.75, 1.0]
+  budget: 1.0
+  ou_tau_s: 120.0                     # correlation time of the wind bias
+  ou_sd_rel: 0.35                     # per-component sd per unit sigma * wind_ref
+  ou_dt_s: 10.0
+  plan_members: 9
+  cvar_beta: 0.2
+
+pilot_multirelease:
+  methods: [single_geo, equal_split, mpc_mean, mpc_cvar, mpc_perfect_cvar]
+  seeds: [101, 202, 303, 404, 505]
+  episodes_per_seed: 20
+  lead_levels: [60, 120, 240, 480]
+  sigma_levels: [0.2, 0.4]
+  bootstrap: 2000
+  bootstrap_seed: 20261223
+
+# --- Stage D: target-cloud survival / drift (minimal dynamic cloud) ----------
+pilot_survival:
+  methods: [geo_nearest, mpc_static, mpc_dynamic, oracle_dynamic]
+  tau_s: [300.0, 600.0, 1200.0]
+  drift_ms: [0.0, 2.0, 5.0]
+  sigma_levels: [0.2, 0.4]
+  seeds: [101, 202, 303]
+  episodes_per_seed: 4
+  lead_levels: [60, 120, 240, 480]
+  bootstrap: 2000
+  bootstrap_seed: 20261223

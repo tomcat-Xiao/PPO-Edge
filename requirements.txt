@@ -1,0 +1,17 @@
+# Host side: simulation, ONNX export, closed loop over UDP, figures.
+numpy>=1.21
+scipy>=1.7
+pandas>=1.3
+matplotlib>=3.5
+PyYAML>=6.0
+torch>=1.12
+onnx>=1.13
+onnxruntime>=1.16
+paramiko>=2.11
+
+# Board side (RK3588S). These are NOT installed from PyPI here; the exact
+# combination used for every number in the paper is documented in
+# docs/HARDWARE.md:
+#   rknn-toolkit2 2.3.2   (aarch64; the 2.5.0 build segfaults on this graph)
+#   rknnlite / librknnrt 2.5.0, driver 0.9.8
+#   onnxruntime 1.16.3    (aarch64 wheel, single thread)

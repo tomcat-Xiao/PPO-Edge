@@ -1,0 +1,6 @@
+{
+  "total_wall_s": 74.64616960000058,
+  "n_episodes": 1000,
+  "workers": 14,
+  "mode": "pilot"
+}

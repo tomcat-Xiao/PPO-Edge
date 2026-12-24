@@ -1,0 +1,495 @@
+﻿tag,backend,prep,batch,p50_ms,p99_ms,inf_per_s,macs,ns_per_mac,note
+
+scale_0.37M_h256_l2,cpu_fp32,0,1,0.1108,0.1266,8852.4,368256,0.301,
+
+scale_0.37M_h256_l2,cpu_fp32,1,1,0.1152,0.1249,8555.5,368256,0.3128,
+
+scale_0.37M_h256_l2,npu_int8,,1,,,,368256,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+scale_0.37M_h256_l2,npu_fp16,,1,,,,368256,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+policy_edge,cpu_fp32,0,1,0.1826,0.1943,5414.1,368256,0.4958,
+
+policy_edge,cpu_fp32,1,1,0.1864,0.201,5298.5,368256,0.5061,
+
+policy_edge,npu_int8,0,1,1.0965,1.4684,872.3,368256,2.9775,
+
+policy_edge,npu_int8,1,1,1.2165,1.5738,833.2,368256,3.3034,
+
+policy_edge,npu_fp16,0,1,1.1278,3.7935,719.7,368256,3.0625,
+
+policy_edge,npu_fp16,1,1,1.2028,1.4315,850.6,368256,3.2662,
+
+scale_1M_h768_l2,cpu_fp32,0,1,0.4296,0.4871,2269.6,999552,0.4298,
+
+scale_1M_h768_l2,cpu_fp32,1,1,0.4527,0.5087,2150.2,999552,0.4529,
+
+scale_1M_h768_l2,npu_int8,,1,,,,999552,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+scale_1M_h768_l2,npu_fp16,,1,,,,999552,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+scale_4M_h1320_l3,cpu_fp32,0,1,1.0905,1.1147,908.6,4009896,0.272,
+
+scale_4M_h1320_l3,cpu_fp32,1,1,1.1003,1.129,903.4,4009896,0.2744,
+
+scale_4M_h1320_l3,npu_int8,,1,,,,4009896,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+scale_4M_h1320_l3,npu_fp16,,1,,,,4009896,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+scale_16M_h2256_l4,cpu_fp32,0,1,4.0247,4.3341,246.2,15989328,0.2517,
+
+scale_16M_h2256_l4,cpu_fp32,1,1,4.0783,4.1139,244.8,15989328,0.2551,
+
+scale_16M_h2256_l4,npu_int8,,1,,,,15989328,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+scale_16M_h2256_l4,npu_fp16,,1,,,,15989328,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+scale_64M_h7880_l2,cpu_fp32,0,1,15.7383,15.7997,63.5,63990536,0.2459,
+
+scale_64M_h7880_l2,cpu_fp32,1,1,15.7875,15.8446,63.3,63990536,0.2467,
+
+scale_64M_h7880_l2,npu_int8,,1,,,,63990536,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+scale_64M_h7880_l2,npu_fp16,,1,,,,63990536,,"convert_failed: ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 303, in main
+    convert(str(onnx), stamped, quantize, dataset)
+  File ""$HOME/edge_pilot/bench_scaled.py"", line 139, in convert
+    rc = r.build(do_quantization=quantize, dataset=dataset if quantize else None)
+  File ""$HOME/edge_pilot/env232/rknn/api/rknn.py"", line 198, in build
+    return self.rknn_base.build(do_quantization=do_quantization, dataset=dataset, expand_batch_size=rknn_batch_size, auto_hybrid=auto_hybrid)
+  File ""rknn/api/rknn_log.py"", line 349, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_log.py"", line 95, in rknn.api.rknn_log.RKNNLog.e
+ValueError: Traceback (most recent call last):
+  File ""rknn/api/rknn_log.py"", line 344, in rknn.api.rknn_log.error_catch_decorator.error_catch_wrapper
+  File ""rknn/api/rknn_base.py"", line 2007, in rknn.api.rknn_base.RKNNBase.build
+  File ""rknn/api/graph_optimizer.py"", line 2282, in rknn.api.graph_optimizer.GraphOptimizer.fuse_ops
+  File ""rknn/api/ir_graph.py"", line 539, in rknn.api.ir_graph.IRGraph.rebuild
+  File ""rknn/api/ir_graph.py"", line 313, in rknn.api.ir_graph.IRGraph._clean_model
+  File ""rknn/api/ir_graph.py"", line 127, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/api/ir_graph.py"", line 140, in rknn.api.ir_graph.IRGraph.infer_shapes
+  File ""rknn/base/extend_op/extend_op.py"", line 196, in rknn.base.extend_op.extend_op.update_model_value_info
+KeyError: ''
+
+"
+
+

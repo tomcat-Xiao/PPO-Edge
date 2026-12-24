@@ -1,0 +1,8 @@
+{
+  "total_wall_s": 370.46506450000015,
+  "scenario_build_s": 45.88215619999937,
+  "episode_loop_s": 324.5828795000007,
+  "n_episodes": 1500,
+  "mean_episode_s": 0.21638858633333377,
+  "mode": "pilot"
+}

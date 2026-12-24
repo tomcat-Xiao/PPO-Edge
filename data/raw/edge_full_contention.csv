@@ -1,0 +1,6 @@
+busy_cores,hz,steps,ok,hold_pct,rtt_p50,rtt_p99,cycle_p50,cycle_p99,deadline_miss_pct,governor,t_min,t_max,freq_min,freq_max,note
+0,20.0,6000,5999,0.02,4.922,5.701,5.012,5.85,0.0,ondemand,27.77,28.96,408,1206,busy=none; server=cpu_fp32 unpinned; governor read-only; deadline=50ms; 5min; busy0_r20hz
+1,20.0,6000,6000,0.0,1.601,1.987,1.695,2.129,0.0,ondemand,28.69,29.75,1104,1104,busy=cpu0(A55); server=cpu_fp32 unpinned; governor read-only; deadline=50ms; 5min; busy1_r20hz
+2,20.0,6000,6000,0.0,1.598,2.199,1.695,2.331,0.0,ondemand,30.14,31.46,1104,1104,"busy=cpu0(A55),cpu1(A55); server=cpu_fp32 unpinned; governor read-only; deadline=50ms; 5min; busy2_r20hz"
+4,20.0,6000,6000,0.0,1.916,2.5,2.035,2.622,0.0,ondemand,32.52,34.23,1104,1152,"busy=cpu0(A55),cpu1(A55),cpu2(A55),cpu3(A55); server=cpu_fp32 unpinned; governor read-only; deadline=50ms; 5min; busy4_r20hz"
+6,20.0,6000,6000,0.0,2.071,2.542,2.159,2.65,0.0,ondemand,37.53,39.37,1566,1668,"busy=cpu0(A55),cpu1(A55),cpu2(A55),cpu3(A55),cpu4(A76),cpu5(A76); server=cpu_fp32 unpinned; governor read-only; deadline=50ms; 5min; busy6_r20hz"

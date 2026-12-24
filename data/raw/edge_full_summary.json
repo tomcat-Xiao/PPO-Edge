@@ -1,0 +1,7 @@
+{
+ "bench_cells": 21,
+ "udp_cells": 46,
+ "thermal_runs": 2,
+ "closedloop_episodes": 200,
+ "x86_rows": 4
+}

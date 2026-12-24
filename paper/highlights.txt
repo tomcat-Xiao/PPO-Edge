@@ -1,0 +1,5 @@
+Deployed policy runs in 0.19 ms on one A76 core, 0.4% of the 20 Hz period.
+NPU is 6.6x slower than the CPU on the same service path at 368 KMAC.
+INT8 reaches parity near 16M MAC, 43x this policy size.
+INT8 cuts minimum clearance 9.1% (95% CI -13.0 to -5.4) with equal success.
+One-way delay binds: 25 ms meets the 20 Hz budget, 50 ms misses on every step.
