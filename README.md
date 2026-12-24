@@ -167,8 +167,3 @@ python paper2/edge/full/plot_scaling.py     # model-size scaling and the crossov
 
 To be determined by the authors. No license is granted by this repository until the authors add one;
 do not redistribute until then.
-
-## Contact
-
-* Jie Jia (corresponding author) — 70582@nchu.edu.cn
-* Zhen Bin (corresponding author) — 1823373407@qq.com
