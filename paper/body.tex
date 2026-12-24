@@ -624,6 +624,34 @@ Client artefacts & Pacing adds about 2.5\,ms to the round trip and a late reply 
 \end{tabular}
 \end{table}
 
+\subsection{Design implications}
+
+\emph{Select the backend at the measured crossover, not at the nominal TOPS rating.} At 368\,KMAC the policy needs 0.191\,ms on one CPU thread against 1.253\,ms on the NPU, 6.6 times the other way; the two paths are level only near 16\,M MAC, and at 64\,M MAC INT8 is 1.7 times faster (Section~\ref{sec:res-scale}). Designers should time both backends on their service path before committing: a nominal TOPS figure does not locate the crossing. The transferable lesson is the procedure, not the number: 16\,M MAC is board-level for this RK3588S and this service path.
+
+\emph{Budget the service path, not the kernel.} The time a loop spends is $T_{\mathrm{svc}} = T_{\mathrm{prep}} + T_{\mathrm{infer}} + T_{\mathrm{post}}$ (Eq.~\eqref{eq:svc}), and at a few hundred thousand MACs the fixed terms dominate; here the service path and the same artefact on pre-built tensors agree within 3.4\,\%, yet selection must be end to end. A different runtime or input-preparation convention changes those fixed terms, and the verdict with them.
+
+\emph{Treat quantisation as a safety parameter, not only as a speedup.} INT8 moved the minimum clearance from 0.607 to 0.552\,km, $-9.1$\,\% with a paired 95\,\% interval of $[-13.0, -5.4]$\,\% over $n = 50$ episodes, while successes stayed at 47 of 50 in both arms; FP16 returns 0.612\,km almost free. Designers of safety-critical missions should compare INT8 against FP16 or the CPU unless a closed-loop check has been run in the intended configuration.
+
+\emph{Real-time behaviour is a system property, not a per-step compute figure.} At 20\,Hz CPU inference occupies 0.4\,\% of the period, and under six busy cores the loop records zero deadline misses with a cycle p99 of 2.65\,ms, 5.3\,\% of the period; what breaks the deadline is link delay and loss (Section~\ref{sec:res-budget}). This reading is bounded by one board, independent loss and no flight test.
+
+\begin{table}[t]
+\centering
+\caption{Backend choice by policy size. Board-level rule of thumb derived from Fig.~\ref{fig:scale} and Table~\ref{tab:scale}; these are not universal thresholds.}
+\label{tab:envelope}
+\small
+\begin{tabular}{@{}p{0.20\textwidth}p{0.62\textwidth}@{}}
+\toprule
+Policy size & Suggested backend \\
+\midrule
+$< 1$\,M MAC & CPU FP32 \\
+1--16\,M MAC & CPU first; NPU only after measurement on the service path \\
+$> 16$\,M MAC & NPU INT8, or FP16 where the safety margin is critical \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:envelope} condenses the first rule into three entries a designer can look up. Taken together, the four rules form a deployment envelope that transfers beyond the numbers measured here.
+
 \section{Limitations}\label{sec:limits}
 
 The scope of the claims is bounded by ten facts, and we prefer to state them than to let a reader discover them.
