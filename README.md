@@ -162,8 +162,3 @@ python paper2/edge/full/plot_scaling.py     # model-size scaling and the crossov
 * **Affine crossover model.** The fit `T(M) = a + bM` is descriptive inside 0.37–64 M MAC, is not
   extrapolated, and is reported together with the discrete bracket (16–64 M MAC) rather than
   reconciled with it.
-
-## License
-
-To be determined by the authors. No license is granted by this repository until the authors add one;
-do not redistribute until then.
