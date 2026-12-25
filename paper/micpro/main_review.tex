@@ -1,0 +1,113 @@
+\documentclass[1p,times,review]{elsarticle}
+% ------------------------------------------------------------------
+%  Review copy of main.tex (Microprocessors and Microsystems).
+%  Text, numbers and floats are byte-identical to main.tex: this file
+%  differs only in the class options and in the preamble additions
+%  that produce double spacing and continuous line numbers.
+%  The elsarticle 'review' option alone gives 1.5 spacing (\@blstr)
+%  and no line numbers, so setspace and lineno are loaded explicitly.
+% ------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{setspace}
+\usepackage[switch]{lineno}
+
+\graphicspath{{../figures/}}
+
+\captionsetup{font=small,labelfont=bf,justification=justified}
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.05}
+\setlength{\emergencystretch}{3em}
+
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\journal{Microprocessors and Microsystems}
+
+% --- Highlights -----------------------------------------------------
+% Kept on the title page rather than on a preliminary page, exactly as
+% in main.tex. The box contents are typeset at \baselinestretch{1} so
+% that the front matter reads as in the submitted version.
+\newsavebox{\michighlightsbox}
+\renewenvironment{highlights}{%
+  \global\setbox\michighlightsbox=\vbox\bgroup
+  \hsize=\textwidth\def\baselinestretch{1}%
+  \noindent{\large\bfseries Highlights}\par\vskip6pt\noindent\ignorespaces
+  \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}%
+}{%
+  \end{itemize}\egroup}
+\renewenvironment{abstract}{%
+  \global\setbox\absbox=\vbox\bgroup
+  \hsize=\textwidth\def\baselinestretch{1}%
+  \ifvoid\michighlightsbox\else\unvbox\michighlightsbox\vskip10pt\fi
+  \noindent\unskip\textbf{Abstract}\par\medskip\noindent\unskip\ignorespaces
+}{\egroup}
+
+\hypersetup{
+  pdftitle={CPU, NPU, and Quantization for Real-Time Edge Inference in Safety-Shielded UAV Guidance: A Measurement Study},
+  pdfauthor={Qinghui Xiao, Jie Jia, Zhen Bin},
+  pdfsubject={Original research article, Microprocessors and Microsystems},
+  pdfkeywords={weather modification; UAV; safety shielding; edge inference; NPU; quantization; RK3588}
+}
+
+% Review layout: double spacing of the body, line numbers in the margin.
+\doublespacing
+\linenumbers
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{CPU, NPU, and Quantization for Real-Time Edge Inference in Safety-Shielded UAV Guidance: A Measurement Study}
+
+\author[nh]{Qinghui Xiao}
+\author[nh]{Jie Jia\corref{cor1}}
+\ead{70582@nchu.edu.cn}
+\author[jx]{Zhen Bin\corref{cor2}}
+\ead{1823373407@qq.com}
+
+\cortext[cor1]{Corresponding author.}
+\cortext[cor2]{Corresponding author.}
+
+\address[nh]{Nanchang Hangkong University, Nanchang, Jiangxi, China}
+\address[jx]{Jiangxi Provincial Meteorological Bureau, Nanchang, Jiangxi, China}
+
+\begin{highlights}
+\item Tight-loop inference is 0.20 ms on one A76 core; a served request costs 4.18 ms.
+\item NPU is 5.4x slower tight-loop, 1.4x slower on the paced board service path.
+\item Crossover 15.6M/14.8M MAC batched/unbatched: two measured exports only.
+\item INT8 cuts minimum clearance 9.1\% (95\% CI $-13.0$ to $-5.4$) with equal success.
+\item One-way delay tolerance is 22 ms at 20 Hz; 50 ms misses on every step.
+\end{highlights}
+
+\begin{abstract}
+Airborne weather modification sends unmanned aircraft into airspace where icing, high liquid-water-content cores and wind shear can end the mission. A learned guidance policy behind a candidate-set safety shield is plausible, but its real-time cost on the path a deployed service actually takes has not been measured. This is a single-platform measurement study---one 368{,}256-MAC guidance policy on one RK3588S board, from one checkpoint---reporting design observations and a reproducible protocol, not universal rules. The policy runs on the board, the shield on the host. Tight-loop, one Cortex-A76 thread needs 0.20\,ms (p50) and 0.22\,ms (p99) against 1.08 and 1.69\,ms for INT8 on the NPU, 5.4 times slower. On the board service path (parse, prepare, infer, post-process, send) the same request costs 4.18/4.60\,ms on the CPU and 5.80/9.99\,ms on the NPU, only 1.4 times slower, or 8.4\,\% of a 50\,ms period; the same inference takes 0.19\,ms back to back and 3.70--3.75\,ms when paced, a difference this study does not attribute. Across 0.37--64\,M MAC the crossover is 15.6\,M MAC batched and 14.8\,M unbatched. At 20\,Hz the one-way delay tolerance is 22\,ms; 50\,ms misses the budget on every step. Quantisation must be judged in closed loop: INT8 keeps 47 of 50 successes but cuts the minimum clearance by 9.1\,\% (95\,\% CI [$-13.0,-5.4$]\,\%). A closed-loop loss sweep to 10\,\% shows no resolvable change in success, clearance or intrusion.
+\end{abstract}
+
+\begin{keyword}
+weather modification \sep UAV \sep safety shielding \sep edge inference \sep NPU \sep quantization \sep RK3588
+\end{keyword}
+
+\end{frontmatter}
+
+\input{body}
+
+\end{document}

@@ -1,0 +1,5 @@
+Tight-loop inference is 0.20 ms on one A76 core; a served request costs 4.18 ms.
+NPU is 5.4x slower tight-loop, 1.4x slower on the paced board service path.
+Crossover 15.6M/14.8M MAC batched/unbatched: two measured exports only.
+INT8 cuts minimum clearance 9.1% (95% CI -13.0 to -5.4) with equal success.
+One-way delay tolerance is 22 ms at 20 Hz; 50 ms misses on every step.

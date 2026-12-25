@@ -1,0 +1,15 @@
+kind,layout,npu_backend,tag,macs,cpu_p50_ms,npu_p50_ms,ratio_npu_over_cpu,crossover_macs,note
+point,4d,npu_int8,real_0.37M_h256_l2,368256,0.2021,1.0844,5.3657,,prep=0
+point,4d,npu_int8,real_1M_h768_l2,999552,0.5991,1.3753,2.2956,,prep=0
+point,4d,npu_int8,real_4M_h1320_l3,4009896,1.2212,1.9395,1.5882,,prep=0
+point,4d,npu_int8,real_16M_h2256_l4,15989328,4.1815,4.0926,0.9787,,prep=0
+point,4d,npu_int8,real_64M_h7880_l2,63990536,15.6377,9.2055,0.5887,,prep=0
+crossover_measured_1pct,4d,npu_int8,,,,,0.99,15585892,between real_4M_h1320_l3 and real_16M_h2256_l4
+crossover_affine_fit,4d,npu_int8,,,,,,9940433,"cpu: 0.2611+0.2406e-6*macs, npu: 1.4165+0.1244e-6*macs"
+point,4d,npu_fp16,real_0.37M_h256_l2,368256,0.2021,1.178,5.8288,,prep=0
+point,4d,npu_fp16,real_1M_h768_l2,999552,0.5991,1.3922,2.3238,,prep=0
+point,4d,npu_fp16,real_4M_h1320_l3,4009896,1.2212,3.4111,2.7932,,prep=0
+point,4d,npu_fp16,real_16M_h2256_l4,15989328,4.1815,5.9358,1.4195,,prep=0
+point,4d,npu_fp16,real_64M_h7880_l2,63990536,15.6377,15.3,0.9784,,prep=0
+crossover_measured_1pct,4d,npu_fp16,,,,,0.99,61699921,between real_16M_h2256_l4 and real_64M_h7880_l2
+crossover_affine_fit,4d,npu_fp16,,,,,,58574196,"cpu: 0.2611+0.2406e-6*macs, npu: 1.7785+0.2147e-6*macs"

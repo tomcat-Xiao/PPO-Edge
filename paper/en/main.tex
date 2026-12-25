@@ -1,0 +1,1012 @@
+\documentclass[3p,times]{elsarticle}
+% ------------------------------------------------------------------
+%  Prepared for Journal of Systems Architecture (Elsevier).
+%  Compiles with XeLaTeX or pdfLaTeX; all figures are PNG, all tables
+%  are native LaTeX, references are a hand-checked thebibliography.
+% ------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\captionsetup{font=small,labelfont=bf,justification=justified}
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.05}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% long unbreakable strings (device paths, code identifiers, numeric ranges)
+% are kept inside the text block by allowing extra stretch in the last resort;
+% this changes line breaking only.
+\setlength{\emergencystretch}{3em}
+
+\journal{Journal of Systems Architecture}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{CPU, NPU, and Quantization for Real-Time Edge Inference in Safety-Shielded UAV Guidance: A Measurement Study}
+
+\author[nh]{Qinghui Xiao}
+\author[nh]{Jie Jia\corref{cor1}}
+\ead{70582@nchu.edu.cn}
+\author[jx]{Zhen Bin\corref{cor2}}
+\ead{1823373407@qq.com}
+
+\cortext[cor1]{Corresponding author.}
+\cortext[cor2]{Corresponding author.}
+
+\address[nh]{Nanchang Hangkong University, Nanchang, Jiangxi, China}
+\address[jx]{Jiangxi Provincial Meteorological Bureau, Nanchang, Jiangxi, China}
+
+\begin{abstract}
+Airborne weather modification sends unmanned aircraft into airspace where icing, high liquid-water-content cores and wind shear can end the mission. A learned guidance policy behind a candidate-set safety shield is plausible, but its real-time cost on the path a deployed service actually takes has not been measured. This is a single-platform measurement study---one 368{,}256-MAC guidance policy on one RK3588S board, from one checkpoint---reporting design observations and a reproducible protocol, not universal rules. The policy runs on the board, the shield on the host. Tight-loop, one Cortex-A76 thread needs 0.20\,ms (p50) and 0.22\,ms (p99) against 1.08 and 1.69\,ms for INT8 on the NPU, 5.4 times slower. On the board service path (parse, prepare, infer, post-process, send) the same request costs 4.18/4.60\,ms on the CPU and 5.80/9.99\,ms on the NPU, only 1.4 times slower, or 8.4\,\% of a 50\,ms period; the same inference takes 0.19\,ms back to back and 3.70--3.75\,ms when paced, a difference this study does not attribute. Across 0.37--64\,M MAC the crossover is 15.6\,M MAC batched and 14.8\,M unbatched. At 20\,Hz the one-way delay tolerance is 22\,ms; 50\,ms misses the budget on every step. Quantisation must be judged in closed loop: INT8 keeps 47 of 50 successes but cuts the minimum clearance by 9.1\,\% (95\,\% CI [$-13.0,-5.4$]\,\%). A closed-loop loss sweep to 10\,\% shows no resolvable change in success, clearance or intrusion.
+\end{abstract}
+
+\begin{keyword}
+weather modification \sep unmanned aerial vehicle \sep safe reinforcement learning \sep safety shielding \sep edge inference \sep RK3588S \sep neural processing unit (NPU) \sep CPU \sep post-training quantisation \sep real-time systems
+\end{keyword}
+
+\end{frontmatter}
+
+\hypersetup{
+  pdftitle={CPU, NPU, and Quantization for Real-Time Edge Inference in Safety-Shielded UAV Guidance: A Measurement Study},
+  pdfauthor={Qinghui Xiao, Jie Jia, Zhen Bin},
+  pdfsubject={A measurement study of CPU, NPU and quantisation for real-time edge inference in safety-shielded UAV guidance},
+  pdfkeywords={weather modification; UAV; safe reinforcement learning; safety shielding; edge inference; NPU; CPU; quantisation; real-time systems}
+}
+
+% running head (short title) on all pages after the title page
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[RO,LE]{\small\itshape CPU, NPU and Quantization for Real-Time Edge Inference}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\section{Introduction}\label{sec:intro}
+
+Operational weather modification is a mature activity in which an aircraft delivers seeding material into a target cloud volume inside a fixed time window, and the vehicle must avoid airspace in which the airframe, the sensors or the payload would be compromised \cite{Bruintjes1999,Flossmann2019,Knowles2021,Wan2023}. Unmanned aerial vehicles (UAVs) are attractive for this role because they remove the pilot from the most exposed segment of the flight and permit repeated low-altitude sampling. The same properties make guidance harder: the platform is small, the energy budget is tight, forward sensing is short-range and noisy, and the hazard field itself is a partially observable, time-varying object \cite{Pruppacher2010,Muhammed2022,Han2023,Muller2023}.
+
+Reinforcement learning (RL) is a natural candidate for the local correction problem, and a companion manuscript, currently under review, defines the benchmark we reuse: a procedural three-dimensional atmosphere, a reduced-order fixed-wing model with icing and high-temperature derating, forward radar and lidar with noise, dropout and delay, a platform-level flyability layer, and a safety-shielded constrained policy trained with reward-side tail shaping.\footnote{That manuscript reports the policy's training recipe, ablation and statistical comparison against shield-only baselines. It is unpublished and is therefore not listed as a formal reference.} That study reaches a deliberately sober conclusion: at the tested budget the extra machinery does not produce a statistically measurable safety advantage over a simpler shield, and its deliverable is a reproducible benchmark plus a negative result. What it does \emph{not} answer is whether the resulting policy can run in real time on a flight-representative embedded computer, and what would break first if it could not.
+
+This paper answers that question with measurements rather than estimates. We take the released checkpoint of that policy, freeze it, export it to ONNX and to the RKNN format, and run it on a commercially available RK3588S board. We propose no new learning algorithm: the object of study is a representative safety-shielded controller, and the contribution is the deployment and its characterisation. We therefore measure seven things that a system designer needs and that the literature on edge inference usually omits: (i) single-step latency along the exact service path used by a networked deployment, not only the raw estimator loop; (ii) end-to-end round-trip time over a closed UDP link at 5, 10 and 20\,Hz; (iii) the injected one-way delay and packet loss at which the control period is actually violated; (iv) thermal and frequency behaviour over thirty-minute runs; and (v) the effect of 8-bit post-training quantisation on closed-loop safety metrics, not only on action error; (vi) how the crossover between the two devices moves with model size and calling convention; and (vii) how the loop behaves when external load occupies most of the CPU.
+
+The results qualify the intuition that motivates most edge-deployment papers. The policy is tiny by accelerator standards---368{,}256 MACs, less than one thousandth of a single MobileNetV2 inference at 224$\times$224 \cite{Sandler2018}---and the answer depends on how the question is timed. Timed back to back on pre-built tensors, one Cortex-A76 thread needs 0.202\,ms and the INT8 NPU 1.084\,ms, so the neural processing unit (NPU) is 5.4 times slower. Timed the way the loop actually calls it---parse the request, rebuild the tensors, infer, post-process, send, at a 20\,Hz request rate---the same step costs 4.182\,ms on the CPU and 5.802\,ms on the NPU, so the accelerator is then only 1.4 times slower, and the absolute cost is twenty times the tight-loop figure, a difference this study does not attribute and examines in Section~\ref{sec:paths}. Either way the arithmetic is a small share of the 50\,ms period (0.4\,\% tight loop, 8.4\,\% on the service path), and what breaks the loop is the link: the one-way delay allowance at 20\,Hz is 22\,ms, and 50\,ms misses the budget on every step. A 0.37--64\,M MAC sweep places the crossover at 15.6\,M MAC under the batched calling convention and 14.8\,M under the unbatched one, forty times the size of the deployed policy (Section~\ref{sec:res-scale}).
+
+The contributions are therefore those of a measurement study rather than of a new algorithm: how such a policy is served on an embedded board, where its time actually goes, what the two devices cost under each calling convention, and what quantisation does to the safety of the closed loop. Every finding below is bounded by one board, one policy family and one checkpoint, and we state it as an observation on that platform rather than as a rule.
+\begin{enumerate}
+\item A decomposition of the deployed step into three paths and the measurement protocol that separates them: path~A, inference on pre-built tensors; path~B, the board-side service path per request (parse, prepare, infer, post-process, send); path~C, path~B plus the host-side shield and the network round trip. The decomposition gives the budget shares at 20\,Hz---0.4\,\%, 8.4\,\% and 10.7\,\% of 50\,ms---and records, without attributing it, the observation that the same graph needs 0.188\,ms back to back and 3.70--3.75\,ms when paced at 20\,Hz (Section~\ref{sec:paths}).
+\item Both NPU crossovers, measured rather than extrapolated: 15.6\,M MAC for the batched 4-D export and 14.8\,M MAC for the unbatched 3-D export. We draw no general conclusion about calling conventions from these two exports: an earlier diagnostic artefact of the same policy measured 0.227\,ms at 368\,KMAC, and that discrepancy is unexplained; we report it as a diagnostic artefact only, never as a deployment latency, and it plays no part in the crossover. At the deployed 368\,KMAC the accelerator is 5.4 times slower on the tight-loop path and 1.4 times slower on the paced service path, so the margin is a property of the calling regime even though the ranking is not (Section~\ref{sec:res-scale}).
+\item Evidence that quantisation must be judged in closed loop, plus a closed-loop loss check: INT8 preserves the mission outcome (47 of 50 paired episodes) but shrinks the minimum clearance by 9.1\,\% (paired 95\,\% CI $[-13.0, -5.4]$\,\%), whereas FP16 is almost lossless; injected request loss from 0 to 10\,\% produces no resolvable change in success, safe success, clearance or intrusion rate (Sections~\ref{sec:res-quant} and~\ref{sec:res-loss}).
+\item A reproducible protocol together with the negative results it produced: the accelerator is the slower device at this size on both paths, the twenty-fold cost of the paced service path is left unattributed, a diagnostic export without the batch axis is not the deployment path and must not be quoted beside it, and the \code{video} group rather than \code{render} is what opens the NPU.
+\end{enumerate}
+
+The remainder of the paper is organised as follows. Section~\ref{sec:related} positions the work. Section~\ref{sec:platform} describes the platform and the system under test, Section~\ref{sec:pipeline} the deployment and inference pipeline, and Section~\ref{sec:setup} the experimental protocol. Section~\ref{sec:results} reports the seven measurement matrices, Section~\ref{sec:discussion} draws the deployment lessons, Section~\ref{sec:limits} states the limitations, and Section~\ref{sec:concl} concludes.
+
+\section{Related Work}\label{sec:related}
+
+\subsection{Safe learning-based guidance for UAVs}
+
+Constrained Markov decision processes provide the formal language for ``complete the mission without entering forbidden states'' \cite{Altman1999}, and constrained policy optimisation made the formulation practical for deep policies \cite{Achiam2017}. Surveys of state-wise safe RL document how quickly the design space fragments once per-state constraints, risk measures and model uncertainty are admitted \cite{Zhao2023}. Risk-sensitive variants replace the expectation with a tail functional \cite{Rockafellar2000}; CVaR-constrained policy optimisation is the most developed line \cite{Kim2022,Chow2017,Zhang2025}, and distributional safety critics extend it to full return distributions \cite{Yang2023}.
+
+Shielding is the complementary, model-based route: a runtime monitor restricts the action set to those that cannot drive the system into a set of known bad states \cite{Alshiekh2018}, and control-barrier-function filters do the same with a quadratic program on a certified certificate \cite{Ames2017}. Classical reactive layers---potential fields, the dynamic window approach, sampling-based planners---remain the industrial baseline for the same job, and are still being extended for UAVs \cite{Khatib1986,Fox1997,Hart1968,Karaman2011,Wang2023,Chang2025}, and MPC with chance constraints or barrier terms is the strongest model-based competitor in the UAV literature \cite{Mayne2000,Cao2025,Wang2025,Fiorio2025}. Recent work also trains policies that are robust to wind disturbances by demonstration-guided RL \cite{Huang2025}. In the representative policy studied here, the shield is a candidate-set projection that shares no parameters with the network and is identical for every backend compared in Section~\ref{sec:results}; it is therefore a fixed part of the deployed system, not a variable of this study, and its presence is what makes a late or missing action tolerable rather than catastrophic.
+
+\subsection{Embedded inference and the TinyML view}
+
+The systems literature on embedded inference is dominated by throughput-oriented workloads. TinyML surveys and benchmarks target keyword spotting, visual wake words and anomaly detection on microcontrollers \cite{Shafique2021,Banbury2021,Cheng2024}, and co-design work such as MCUNet shows how much is gained by fitting the network to the memory hierarchy \cite{MCUNet2020}. For UAVs, the relevant survey material concentrates on computation offloading and multi-UAV orchestration rather than on single-board latency \cite{Ning2024,Huda2022}. The common pattern is that latency is reported for a kernel or an estimator loop, with the surrounding service---serialisation, tensor preparation, dispatch, synchronisation---excluded. Our measurements show that this exclusion is not a detail at the small end of the model-size range: at 368\,KMAC the service path, not the kernel, is what separates a 0.2\,ms step from a 1.2\,ms one.
+
+\subsection{Quantisation}
+
+Integer-arithmetic-only inference with per-channel weight scales is the standard post-training recipe \cite{Jacob2018}, and whitepapers document how far it can be pushed without fine-tuning \cite{Krishnamoorthi2018,Gholami2021}. Vendor toolchains for the RK3588 family implement this recipe but leave several tensors in floating point when a quantisation parameter cannot be inferred, which is exactly what we observe for \texttt{Slice}, \texttt{Gather} and \texttt{MatMul} inputs. The accuracy literature reports layer-wise or end-to-end action error; here we additionally report what the error does to the closed-loop safety margin, because a guidance policy is judged by trajectories, not by tensors.
+
+\subsection{Measurement methodology}
+
+Reporting a single mean latency for a soft-real-time loop is a known methodological error. Hoefler and Belli enumerate the ways in which performance numbers mislead when percentiles, distributions and run-to-run variance are ignored \cite{Hoefler2015}, and Georges et al.\ formalise the statistics needed to compare two implementations \cite{Georges2007}. We follow that line: every cell reports a median and a 99th percentile over one thousand measured steps after warm-up, we separate steady-state percentiles from isolated outliers instead of quoting maxima, and we keep the client-side and server-side clocks apart so that a scheduling artefact on the host is not attributed to the board.
+
+\subsection{What is missing}
+
+Vendor documentation for the RKNN toolchain and runtime describes conversion flags and operator support \cite{RKNNToolkit2,RKNPU2}, and the ONNX Runtime project documents its execution providers \cite{ONNXRuntime}. Neither source tells a system designer what a shielding-based guidance policy of a few hundred thousand MACs will cost per step on the service path, nor what quantisation does to the safety margin of the closed loop. Studies that do report RK3588 numbers for vision models \cite{Qian2025} cannot be transferred to this regime, because the fixed overhead that dominates our measurement is amortised away at their arithmetic intensity. That gap is what this paper fills, with one board and one policy family, and with the limitations that follow from that scope.
+
+\section{Platform and System}\label{sec:platform}
+
+\subsection{System under test}\label{sec:system}
+
+The system under test is a safety-shielded constrained PPO policy (HAC-PPO), used here as a representative hazard-aware controller.\footnote{The policy used here was trained with the procedure summarized in Section~\ref{sec:policy} and the code at \url{https://github.com/tomcat-Xiao/HAC-PPO}; a companion manuscript with the full benchmark and ablation is under review.} Its full training and benchmark evaluation are reported in that companion manuscript. To keep this paper self-contained, Section~\ref{sec:policy} summarises the observation, action, network and safety-projection components that the deployment results depend on.
+
+The operational loop closes over four components: the environment and the shield on a host computer, the policy on the board, and a UDP link between them. The host advances the simulation with a control interval of 1\,s, sends the observation, waits for the action, applies the shield and integrates. The board therefore runs the policy network and nothing else: the candidate-set shield, the reduced-order rollout it scores and the mission logic stay on the host, and no claim in this paper is a claim about an on-board shield. This is an edge-in-the-loop arrangement, not a hardware-in-the-loop rig with a flight controller; Section~\ref{sec:limits} is explicit about what that excludes.
+
+\subsection{Policy under test}\label{sec:policy}
+
+\emph{Observation.} The onboard scan covers a $30^\circ\times70^\circ$ forward sector out to 2.5\,km, sampled on $3\times9\times4=108$ cells (elevation, azimuth, range). From these cells the controller builds an $8\times3\times9$ weather tensor---four range-resolved hazard planes, three range-averaged wind components and one range-averaged temperature plane---and pairs it with a 27-dimensional platform and mission vector: route progress, lateral and vertical deviation, altitude, airspeed, flight-path angle, heading error in sine and cosine form, distance to the goal, terrain clearance, ice load, high-temperature derating, remaining energy, elapsed-time fraction, the three previous actions, three queued commands, the peak sensed hazard, the three local wind components and the three components of the nominal route-following action. A five-frame causal history of the weather tensor is kept for the recurrent input.
+
+\emph{Action.} Three components in $[-1,1]$: a normalised heading (yaw) rate, a normalised flight-path-angle (climb) rate and a normalised longitudinal acceleration command. They are mapped to the coordinated-turn limit at the current airspeed, to $\pm10^\circ$/s scaled by airspeed, and to $\pm1.5$\,m/s$^2$ respectively, through first-order lags with an airspeed envelope of 17--32\,m/s. Two diagnostic heads (state value, cost value) are exported but are not used onboard.
+
+\emph{Network.} A convolutional weather encoder, a small trunk, a gated recurrent unit over the five-frame history and three output heads, totalling 165{,}924 parameters and 368{,}256 MACs. The recurrence is unrolled at export time, so one forward pass consumes one history tensor and produces one action with no hidden-state bookkeeping at inference; the exported file is 678.6\,kB.
+
+\emph{Safety shield.} The nominal action is kept if its predicted risk is at most 0.20. Risk comes from a three-step rollout of the reduced-order model over 18 candidate actions (the nominal one plus 17 fixed perturbations of up to $\pm1.0$ per channel), with the sensed hazard inflated by a factor of 1.8, and is scored as the larger of the worst per-step hazard and 0.65 times the mean hazard over the horizon, plus a large penalty when the terrain clearance falls below 0.12\,km. If the nominal action exceeds the threshold, the feasible candidate closest to it is executed, with a small tie-break in favour of goal progress; if no candidate is feasible, the lowest-risk one is. Because the shield operates on actions, a stale action remains admissible, which is what makes the hold-on-loss policy of Section~\ref{sec:res-loss} safe to use and why packet loss there does not produce task failures. In this deployment the shield runs on the host and is not ported to the board: it costs 0.367\,ms per step at the median, it is measured there, and the board executes the policy network alone (Table~\ref{tab:paths}).
+
+\emph{Training.} Details are in the companion manuscript, including the ablation and the statistical comparison against shield-only baselines. The checkpoint used throughout this paper is the released PPO-with-shield-and-predictor model of seed 101.
+
+\emph{Training summary.} The policy was trained by constrained PPO for 79{,}872 environment steps, four epochs per update, minibatches of 1024, learning rate $3\times10^{-4}$, discount 0.99 and GAE parameter 0.95. The cost is the binary intrusion indicator $c_t=\mathbf{1}[h>0.5]$, whose mean per step is held below $d=0.015$ by a Lagrangian multiplier (initial 0.5, step 0.25, cap 2.0); reward-side CVaR shaping uses $\alpha=0.9$, weight 0.5 and tail budget 0.50. Smoothness adds a mean-smoothing loss with coefficient 0.25 and a 0.50 command-rate limit per step. A hazard curriculum raises a difficulty scalar from 0.45 to 1.0 over the first 60\,\% of training. Ten seeds were trained; this paper uses seed 101, neither retrained nor fine-tuned. The plant is a 3-DOF reduced-order fixed-wing model integrated at 0.25\,s within a 1\,s control period.
+
+\subsection{Hardware and software platform}
+
+Table~\ref{tab:platform} lists the platform as read from the device rather than from a datasheet. The only vendor figure we quote is the nominal throughput of its neural processing unit, 6 TOPS at INT8, which at 368\,KMAC corresponds to about $8\times10^{6}$ inferences per second. Section~\ref{sec:res-micro} measures 559 per second for the batched service path and 4350 for a bare sample, and the four-order-of-magnitude gap between the nominal rate and the delivered one is what that section explains. Two entries deserve comment because they shaped the experiments. First, the frequency governor was left at \code{ondemand} and only recorded: the deployment constraint for this study was that no system setting may be changed, so all latency numbers include whatever clock the governor chose, and the discussion in Section~\ref{sec:discussion} separates the two regimes. Second, the board exposes no usable power or current channel; the only candidate sensor reports zero, so no energy figure for inference appears anywhere in this paper.
+
+\begin{table}[t]
+\centering
+\caption{Platform as observed on the device. All values were read from the running system; nothing in this table is taken from a datasheet.}
+\label{tab:platform}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}p{0.44\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}@{}}
+\toprule
+Item & Value & Source \\
+\midrule
+Board & \code{embedfire,rk3588s-lubancat-4-v1} & \code{/proc/device-tree/model} \\
+Operating system & Debian 11, kernel 5.10.160 & \code{uname -a} \\
+CPU & 4$\times$A76 @ 2.256\,GHz + 4$\times$A55 @ 1.8\,GHz & \code{scaling\_freqs} \\
+Governor & \code{ondemand}, recorded only, never modified & \code{scaling\_governor} \\
+Memory & 7.7\,GiB, no swap; 58\,GB eMMC & \code{free -h}, \code{df -h} \\
+Fan & passive, \code{pwm1 = 0} for every run & \code{/sys/class/hwmon/*/pwm1} \\
+Power sensing & none usable (\code{curr1\_input = 0}, \code{in0\_input = 0}) & hwmon scan \\
+NPU runtime & \code{librknnrt} 2.5.0, driver 0.9.8 & runtime banner \\
+NPU device node & \code{/dev/dri/card1}, group \code{video} & \code{ls -l /dev/dri/*} \\
+Model converter & \code{rknn-toolkit2} 2.3.2 (2.5.0 aarch64 aborts) & conversion log \\
+CPU inference & ONNX Runtime 1.16.3, single thread & runtime banner \\
+Host & x86-64 Windows, Python 3.10, same LAN & environment dump \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Network tensors and cost model}
+
+Table~\ref{tab:tensors} fixes the interface. The graph is static in every dimension, has 273 nodes at opset 13, and contains no conditional operators, which is what allows a single-shot export without control-flow support in the runtime. The parameter count (165{,}924) and the multiply-accumulate count (368{,}256) are the denominator of every normalised cost in Section~\ref{sec:res-norm}; they were extracted from the ONNX graph rather than estimated from the layer list.
+
+\begin{table}[t]
+\centering
+\caption{Exported interface, cost and structure of the deployed policy. Shapes are static; the batch dimension is one.}
+\label{tab:tensors}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Tensor & Shape & Role & Note \\
+\midrule
+\code{weather} & $[1,8,3,9]$ & current hazard patch & 216 values \\
+\code{state} & $[1,27]$ & platform and mission state & normalised \\
+\code{hist} & $[1,5,8,3,9]$ & five-frame history & GRU input \\
+\code{mu} & $[1,3]$ & manoeuvre command & tanh output \\
+\code{value} & $[1]$ & state value & unused onboard \\
+\code{cost\_value} & $[1]$ & constraint value & unused onboard \\
+\midrule
+\multicolumn{2}{@{}l}{Parameters / MACs} & \multicolumn{2}{l}{165{,}924 / 368{,}256} \\
+\multicolumn{2}{@{}l}{Opset / IR version / nodes} & \multicolumn{2}{l}{13 / 7 / 273} \\
+\multicolumn{2}{@{}l}{ONNX file size} & \multicolumn{2}{l}{678.6\,kB} \\
+\multicolumn{2}{@{}l}{Separate hazard predictor} & \multicolumn{2}{l}{38{,}764 parameters, 106{,}080 MACs} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Deployment metrics and crossover model}\label{sec:deploymetrics}
+
+The preceding subsections fix the system; this one fixes the quantities that the rest of the paper reports. It only defines them and fits them to measured points. No optimality claim, no theorem, no proof and no convergence statement is attached to any expression below.
+
+\emph{Paths and budget occupancy.} A served step is not one quantity. We measure three nested paths (Table~\ref{tab:paths}). Path~A is the inference alone, called with pre-built tensors, which is what a tight micro-benchmark reports (Eq.~\eqref{eq:pathA}):
+\begin{equation}\label{eq:pathA}
+T_{A} = T_{\mathrm{infer}},
+\end{equation}
+path~B is the board-side service path per request (Eq.~\eqref{eq:svc}),
+\begin{equation}\label{eq:svc}
+T_{B} = T_{\mathrm{parse}} + T_{\mathrm{prep}} + T_{\mathrm{infer}} + T_{\mathrm{post}} + T_{\mathrm{send}},
+\end{equation}
+and path~C adds the host-side shield and the network round trip (Eq.~\eqref{eq:pathC}):
+\begin{equation}\label{eq:pathC}
+T_{C} = T_{\mathrm{shield}} + T_{\mathrm{rtt}}.
+\end{equation}
+Every term is a wall-clock interval: the three board terms are measured on the board, the shield and the round trip on the host. The control period follows from the rate, and the budget occupancy from the tail of the path under discussion (Eq.~\eqref{eq:occupancy}):
+\begin{equation}\label{eq:occupancy}
+T_s = 1/f, \qquad U = \frac{T^{p99}}{T_s},
+\end{equation}
+where $T_s$ is the period in ms, $f$ the request rate in Hz, $T^{p99}$ the 99th percentile of that path over the retained samples, and $U$ the fraction of the period it consumes. For the deployed policy on the A76 path at $f = 20$\,Hz, $T_s = 50$\,ms and $U$ is 0.4\,\% for path~A (0.202\,ms at the median), 8.4\,\% for path~B (4.182\,ms) and 10.7\,\% for path~C (5.366\,ms); the corresponding shares for INT8 on the NPU are 2.2\,\%, 11.6\,\% and 13.9\,\%.
+
+\emph{Delay tolerance.} With the delay injected in both directions, the per-direction allowance inside the period is Eq.~\eqref{eq:tol},
+\begin{equation}\label{eq:tol}
+d_{\mathrm{tol}} = \frac{T_s - T_{\mathrm{cycle}}}{2},
+\end{equation}
+where $T_{\mathrm{cycle}}$ is the measured cycle time at zero injected delay and $d_{\mathrm{tol}}$ the one-way delay the link can carry. Measured at 20\,Hz, $T_{\mathrm{cycle}} = 5.26$\,ms at the median and 5.87\,ms at the 99th percentile, so $d_{\mathrm{tol}} = 22.4$ and 22.1\,ms.
+
+\emph{Normalised cost and the crossover.} Sizes are compared through the normalised cost of Eq.~\eqref{eq:tau},
+\begin{equation}\label{eq:tau}
+\tau(M) = \frac{T(M)}{M},
+\end{equation}
+where $M$ is the multiply-accumulate count of the graph in MAC and $T(M)$ the path~A latency in ms, so that $\tau$ is a cost per MAC in ns. Within the measured range each backend is summarised by an affine model,
+\begin{equation}\label{eq:affine}
+T(M) = a + bM,
+\end{equation}
+where $a$ is the size-independent cost in ms---dispatch, synchronisation and the parts of the graph that do not scale with arithmetic---and $b$ is the marginal cost in ms per M MAC.
+
+Least squares over the five path~A medians of Table~\ref{tab:scale} (\code{prep} = 0, p50) returns $a_{\mathrm{CPU}} = 0.261$\,ms and $b_{\mathrm{CPU}} = 0.241$\,ms per M MAC for the A76 path and $a_{\mathrm{NPU}} = 1.417$\,ms and $b_{\mathrm{NPU}} = 0.124$\,ms per M MAC for INT8, with $0.243$/$0.243$ and $1.670$/$0.117$ for the unbatched 3-D convention (descriptive only; not used for crossover). These coefficients have to be read with their residuals. The CPU fit is not affine at the small end, and at 368\,KMAC it predicts 0.350\,ms against a measured 0.202\,ms, because five points spanning two decades are dominated by the largest one; the INT8 fit underestimates the measured 4.093\,ms at 15.99\,M MAC by 17\,\% (fitted 3.41\,ms). One affine law is therefore biased around the knee: extrapolating the two lines to their intersection returns 9.9\,M MAC, below the measured crossing, and that root is a property of the fit. It is not used, here or elsewhere in this paper, to locate the crossover.
+
+\emph{Measured parity point.} The crossover is read off the measurements instead. Writing $M_i$ for the five sizes of Table~\ref{tab:scale} and $T$ for the path~A median, the parity point is
+\begin{equation}\label{eq:parity}
+M_p = \min\left\{M_i : T_{\mathrm{NPU}}(M_i) \le 1.01\, T_{\mathrm{CPU}}(M_i)\right\},
+\end{equation}
+where the factor 1.01 is a one-per-cent tolerance that absorbs run-to-run variation between the two devices. Substituting the five cells of the batched 4-D export gives $M_p = 15.59$\,M MAC, i.e.\ INT8 enters the tolerance band somewhere between 4.01 and 15.99\,M MAC; at 15{,}989{,}328 MAC it is 2.1\,\% faster (4.093 against 4.182\,ms) and at 63{,}990{,}536 MAC it needs 58.9\,\% of the CPU time (9.206 against 15.638\,ms). The unbatched 3-D export gives 14.83\,M MAC and 57.4\,\% of the CPU time at the largest size (Table~\ref{tab:crossover}). The measurements therefore place the crossing at 14.8--15.6\,M MAC and do not resolve it more finely than the spacing of the sweep.
+
+\emph{Safety metrics and quantisation deviation.} Three episode-level quantities are used in Section~\ref{sec:res-quant}. The minimum clearance of Eq.~\eqref{eq:dmin} is
+\begin{equation}\label{eq:dmin}
+d_{\min} = \min_{t} \operatorname{dist}(p_t, \mathcal{O}),
+\end{equation}
+where $p_t$ is the vehicle position at control step $t$, $\mathcal{O}$ the union of the hazard volumes and $\operatorname{dist}$ the Euclidean distance, so that $d_{\min}$ is the closest the vehicle comes to a hazard boundary over the episode, in km. The intrusion rate of Eq.~\eqref{eq:intrusion} is
+\begin{equation}\label{eq:intrusion}
+R_{\mathrm{int}} = \frac{1}{N}\sum_{t=1}^{N} \mathbf{1}[h_t > 0.5],
+\end{equation}
+where $N$ is the number of scored steps, $h_t \in [0,1]$ the sensed hazard intensity at step $t$ and $\mathbf{1}[\cdot]$ the indicator of its argument. Tail risk is summarised by the conditional value at risk of Eq.~\eqref{eq:cvar},
+\begin{equation}\label{eq:cvar}
+\mathrm{CVaR}_\alpha(X) = \mathbb{E}\left[X \mid X \ge \mathrm{VaR}_\alpha(X)\right],
+\end{equation}
+the mean of the worst $100(1-\alpha)$\,\% of the outcomes of a random variable $X$, with $\mathrm{VaR}_\alpha$ its $\alpha$-quantile. The quantisation deviation of Eq.~\eqref{eq:ddmin} is the paired difference
+\begin{equation}\label{eq:ddmin}
+\Delta d_{\min} = d_{\min}^{\mathrm{INT8}} - d_{\min}^{\mathrm{FP32}},
+\end{equation}
+where both terms are evaluated on the same scenario seed, so that $\Delta d_{\min} < 0$ means that the quantised policy flies closer to the hazard. On the 50 paired episodes of Table~\ref{tab:closedloop} Eq.~\eqref{eq:ddmin} gives $0.552 - 0.607 = -0.055$\,km, that is $-9.1$\,\%, and a paired bootstrap with 10{,}000 resamples over the same pairs places the 95\,\% interval of the relative change at $[-13.0, -5.4]$\,\% with $d_z = -0.66$; the interval lies below zero.
+
+\emph{Contention metrics.} Two quantities describe the loop under external load. The deadline-miss rate of Eq.~\eqref{eq:miss} is
+\begin{equation}\label{eq:miss}
+R_{\mathrm{miss}} = \frac{1}{N}\sum_{i=1}^{N} \mathbf{1}[T_i > T_s],
+\end{equation}
+where $T_i$ is the measured cycle time of step $i$, from the transmission of one request to the transmission of the next, $N$ the number of scored steps and $T_s$ the period of Eq.~\eqref{eq:occupancy}. The cycle tail of Eq.~\eqref{eq:p99} and its budget share in Eq.~\eqref{eq:rho} are
+\begin{equation}\label{eq:p99}
+T^{p99} = \inf\{\tau : \Pr(T \le \tau) \ge 0.99\},
+\end{equation}
+\begin{equation}\label{eq:rho}
+\rho = \frac{T^{p99}}{T_s},
+\end{equation}
+where $T^{p99}$ is the 99th percentile of the cycle time and $\rho$ the fraction of the period the loop occupies. In the six-busy-core cell of Section~\ref{sec:res-contention}, Eq.~\eqref{eq:miss} returns $R_{\mathrm{miss}} = 0$ over 6000 steps, and Eqs.~\eqref{eq:p99} and~\eqref{eq:rho} give $T^{p99} = 2.65$\,ms and $\rho = 5.3\,\%$ of the 50\,ms period.
+
+\section{Deployment and Inference Pipeline}\label{sec:pipeline}
+
+\subsection{Export contract}
+
+The policy is exported once, with the recurrence unrolled, so that the deployed artefact has no hidden state to carry. Two checks guard the export. The unrolled GRU reproduces the reference \code{nn.GRU} cell bit for bit (maximum action difference 0.0), and the ONNX graph reproduces PyTorch to within $4.17\times10^{-7}$ in the maximum component of the action and $5.66\times10^{-8}$ on average over 500 samples, with identical signs in 500 of 500 cases. The export therefore contributes nothing to the arithmetic error budget, which is what allows Section~\ref{sec:res-quant} to attribute the whole closed-loop deviation to quantisation.
+
+\subsection{Conversion to the NPU}
+
+Conversion and execution use different versions of the vendor stack, and this is not a preference. The aarch64 build of \code{rknn-toolkit2} 2.5.0 aborts with a segmentation fault during graph building (exit code 139), reproducibly, on both the INT8 and the FP16 recipe. Version 2.3.2 converts the same ONNX file in 4.4\,s to an INT8 artefact of 796{,}601\,B and in 1.9\,s to an FP16 artefact of 1{,}020{,}011\,B. The runtime on the board is 2.5.0 with driver 0.9.8, and it loads the 2.3.2 artefacts without complaint. The INT8 graph keeps all 76 convolution weights in 8 bits (16 fused \code{ConvRelu} and 60 \code{Conv} layers), with INT32 biases, a weight footprint of 339.4\,kB and 14\,kB of internal memory. Nine intermediate tensor classes (six \code{Slice}, two \code{Gather}, one \code{MatMul} input) are reported by the converter as having no inferable quantisation parameter and are set to FP16 by default; the deployed INT8 graph is therefore mixed precision, which matters when interpreting its error in Section~\ref{sec:res-quant}. Calibration uses 500 observations drawn from six pilot episodes of one training seed; quantisation is per-channel for weights, 8-bit for activations, with optimisation level 3 and \code{target\_platform=rk3588}.
+
+\subsection{The two input conventions}\label{sec:inputconv}
+
+The same artefact gives different latency numbers depending on how the caller hands over tensors and, more importantly, on which artefact is measured; the two cases must not be mixed. The deployment path is the one a networked caller must use: tensors are fed with a leading batch axis, \code{inputs=[weather[None], state[None], hist[None]]}, which is the 4-D convention measured throughout Section~\ref{sec:results}. An export without that axis, called with bare samples (\code{inputs=[weather, state, hist]}, as a micro-benchmark naturally would), runs at 0.227\,ms; it is a different graph with a different input layout, it is a diagnostic artefact rather than a deployment path, it is not what the service executes, its timing cannot be compared with the deployment figure, and it plays no part in the crossover. Section~\ref{sec:res-scale} measures both conventions over the whole size range: at 368\,KMAC the 3-D export is 6.4 times slower than the CPU against 5.4 times for the 4-D export, and the two conventions give the same crossover to within 5\,\% (Table~\ref{tab:crossover}). What separates 0.202\,ms from 4.182\,ms at the deployed size is therefore neither the batch axis nor the input layout but the pacing: Section~\ref{sec:paths} times the same 4-D artefact on pre-built tensors and per served request at 20\,Hz, and we do not attribute the remaining difference to a specific mechanism.
+
+The second obstacle is access control, and it is worth one paragraph because it is the single most time-consuming part of reproducing this work. The NPU renders as \code{/dev/dri/renderD129}, but \code{librknnrt} opens \code{/dev/dri/card1} instead. Adding the operating account to the \code{render} group therefore changes nothing, and the runtime keeps printing the misleading message \code{failed to open rknpu module, need to insmod rknpu dirver!} even though the kernel has probed the device. What is required is membership of \code{video}, the group that owns \code{card1}. We changed no group beyond what the account already had, ran all NPU measurements under an account that already belonged to \code{video}, and record the distinction here because the vendor documentation and most blog posts point at \code{render}.
+
+\subsection{Service protocol and timing instrumentation}
+
+The link carries a fixed 8-byte header (\code{HIL1} plus a sequence number) followed by 1323 single-precision values; the reply carries the same header plus five values (three action components, value, cost value). The server rebuilds the three input arrays per request, which is the honest representation of a stateless service; the closed-loop experiments of Section~\ref{sec:res-quant} instead keep the five-frame ring buffer on the board, which is the honest representation of a stateful controller. All timing uses a monotonic nanosecond clock with 50 warm-up iterations discarded and 1000 measured iterations per cell, except where a later subsection states its own cell length (500 iterations in the size sweep, 6000 steps in the contention sweep); percentiles are computed from the retained sample file, not from a running mean. Delays and losses are injected on the client side only: the board kernel is never modified, no traffic shaping is configured, and the injected one-way delay is applied before transmission and after reception so that the round trip carries twice the nominal value.
+
+\section{Experimental Setup}\label{sec:setup}
+
+We ran seven matrices. Matrix~A is a single-step micro-benchmark over the cross product of backend, model variant, input convention, batch size, layout and thread count, for 21 cells. Matrix~B is a layered sweep of the full UDP loop: backend $\times$ rate (12 cells), delay $\times$ rate (18 cells), packet loss (8 cells) and datagram size (8 cells), 1000 steps each. Matrix~C is two thirty-minute thermal soaks at 10 and 20\,Hz. Matrix~D is a closed-loop comparison of four policy backends over 50 paired episodes. Matrix~E is an x86 reference used only to normalise cost per MAC. Matrix~F is a model-size sweep: five trunk widths of one architecture times three backends, 15 cells, 500 iterations each. Matrix~G is a contention sweep of the 20\,Hz CPU-path loop: five levels of external CPU load, 6000 steps over five minutes each. The full cross product of Matrix~B would be 864 cells and several hours of board time; we chose a layered design, list the interactions that were not measured, and do not extrapolate to them.
+
+A second campaign, referred to as the rerun, re-measured five quantities on the same board and the same artefacts, and its numbers are the ones quoted for latency throughout: the A/B/C path decomposition at 20\,Hz (five instrumented stages, 1000 requests), the size sweep in both calling conventions (five sizes, $\times$ three backends, 500 iterations per cell), the two-way delay sweep (1000 requests per cell), the closed-loop loss sweep (20 episodes per cell) and the host-side shield timing (500 iterations after 50 warm-up). No system setting was changed between the two campaigns; where they differ, the rerun is quoted and the difference is stated.
+
+Rates are 5, 10 and 20\,Hz, corresponding to periods of 200, 100 and 50\,ms. Injected one-way delays are 0, 10, 25, 50, 100 and 200\,ms. Injected loss is 0, 1, 5 and 10\,\% applied by discarding the request; a discarded request produces no action, and the client holds the previous action, which we count as a hold rather than as a failure. Datagram payloads are 980\,B (compact uplink), 5304\,B (full observation) and 10000\,B (padded). The compact uplink carries only the current weather patch and the state and relies on the board to maintain history; it is semantically equivalent only inside a stateful loop, and we show in Section~\ref{sec:limits} that an offline replay of the compact path is not equivalent, which is why the closed-loop matrix drives the full observation.
+
+Matrix~D compares four backends on identical scenario seeds: the PyTorch policy in the host process, the ONNX FP32 policy through the UDP service, the INT8 RKNN policy on the NPU, and the FP16 RKNN policy on the NPU. Five seeds contribute ten test episodes each, so every row of Table~\ref{tab:closedloop} is 50 paired episodes. The metrics are mission success, safe success (success without any flyability-envelope violation), intrusion rate (fraction of steps inside a hazard volume), minimum clearance to the nearest hazard boundary in kilometres, energy in watt-hours, episode length in control steps, per-step action latency as seen by the client, and the mean absolute action deviation from the reference. Because the shield, the environment and the scoring code are byte-identical across backends, any difference is attributable to the numerical path of the policy.
+
+All reported percentiles use the same convention: an unpaired median and a 99th percentile over the retained samples, with isolated outliers described in the text rather than folded into a maximum. This follows the benchmarking guidance discussed in Section~\ref{sec:related} and avoids the two failure modes we actually observed, a single 80--100\,ms outlier after a cold start and a client-side sleep artefact of about 2.5\,ms that inflates the round trip whenever the sender is paced.
+
+\section{Results}\label{sec:results}
+
+\subsection{Single-step micro-benchmarks}\label{sec:res-micro}
+
+Table~\ref{tab:micro} and Fig.~\ref{fig:lat} give Matrix~A, the configuration sweep of the first campaign. Table~\ref{tab:scale} re-measures the deployed policy on the same artefact in the rerun campaign, and the two agree to within 1\,\% on the CPU and 11\,\% on the NPU. Three results organise the rest of the paper.
+
+\begin{table}[t]
+\centering
+\caption{Matrix~A: single-step latency, 1000 iterations after 50 warm-up iterations per cell, first campaign. \code{prep} = 1 means the input arrays are rebuilt on every call (the stateless service path); \code{prep} = 0 reuses one set of tensors. \code{batch} is the leading dimension of the fed tensor. CPU and NPU rows share the same measurement script. The \code{nobd} rows time an export without the batch axis, fed a bare sample; that artefact is not the deployment path and its figures must not be compared with the batched rows (Section~\ref{sec:inputconv}). The deployed policy is re-measured in the rerun campaign, where the tight-loop cells give 0.202/0.219\,ms (CPU), 1.084/1.692\,ms (INT8) and 1.178/1.391\,ms (FP16) at p50/p99 (Table~\ref{tab:scale}, path~A of Table~\ref{tab:paths}); the text quotes the rerun values and this table for the configuration effects.}
+\label{tab:micro}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Cell & prep & batch & p50 (ms) & p99 (ms) & inf/s & CPU (\%) & T ($^\circ$C) \\
+\midrule
+\code{cpu\_full\_t1} & 0 & 1 & 0.2007 & 0.2193 & 4973 & 15.9 & 30.4 \\
+\code{cpu\_full\_t2} & 0 & 1 & 0.1925 & 0.2103 & 5165 & 25.0 & 31.6 \\
+\code{cpu\_full\_t4} & 0 & 1 & 0.1884 & 0.2126 & 5272 & 50.3 & 33.8 \\
+\code{cpu\_full\_t1\_prep} & 1 & 1 & 0.2421 & 0.2622 & 4105 & 12.2 & 30.8 \\
+\code{cpu\_small\_t1} & 0 & 1 & 0.1738 & 0.1899 & 5730 & 12.1 & 30.7 \\
+\code{cpu\_pred\_t1} & 0 & 1 & 0.0467 & 0.0540 & 21368 & 10.5 & 30.5 \\
+\code{cpu\_full\_b8} & 0 & 8 & 0.4594 & 0.4757 & 17370 & 12.4 & 30.7 \\
+\code{cpu\_full\_b16} & 0 & 16 & 0.7749 & 0.7921 & 20604 & 12.7 & 30.8 \\
+\midrule
+\code{npu\_int8\_auto} & 0 & 1 & 1.1411 & 3.4128 & 705 & 10.4 & 29.2 \\
+\code{npu\_int8\_c0} & 0 & 1 & 1.1996 & 4.5473 & 559 & 10.9 & 29.1 \\
+\code{npu\_int8\_c0\_prep} & 1 & 1 & 1.9191 & 4.9489 & 492 & 10.8 & 28.8 \\
+\code{npu\_int8\_nhwc\_c0} & 0 & 1 & 1.0987 & 3.0962 & 871 & 8.3 & 29.2 \\
+\code{npu\_int8\_nobd\_c0} & 0 & 1 & 0.2269 & 0.3366 & 4350 & 14.8 & 30.7 \\
+\code{npu\_int8\_nobd\_auto} & 0 & 1 & 0.2301 & 0.3389 & 4289 & 14.6 & 30.8 \\
+\code{npu\_fp16\_auto} & 0 & 1 & 1.1316 & 4.2638 & 574 & 10.5 & 29.1 \\
+\code{npu\_fp16\_c0} & 0 & 1 & 1.1947 & 4.7866 & 544 & 10.9 & 29.1 \\
+\code{npu\_fp16\_nobd\_c0} & 0 & 1 & 0.2316 & 0.3386 & 4258 & 13.6 & 30.9 \\
+\code{npu\_small\_int8\_c0} & 0 & 1 & 1.1503 & 7.3496 & 558 & 10.7 & 29.1 \\
+\code{npu\_small\_fp16\_c0} & 0 & 1 & 1.0784 & 3.9065 & 661 & 10.6 & 29.2 \\
+\code{npu\_pred\_int8\_c0} & 0 & 1 & 0.8757 & 2.8415 & 893 & 12.1 & 29.4 \\
+\code{npu\_int8\_par3} & 0 & 1 & 1.1790 & 1.7984 & 2347 & 29.4 & 31.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/edge_full_latency_distribution.png}
+\caption{Matrix~A. Left: per-iteration latency distributions (log scale) for the CPU FP32 path, the NPU INT8 service path and the NPU INT8 diagnostic export without the batch axis; the vertical line marks the 50\,ms period. Right: median and 99th percentile per cell. The two NPU curves come from two different exports, and only the batched one is the deployment path (Section~\ref{sec:inputconv}).}
+\label{fig:lat}
+\end{figure}
+
+\emph{Threads buy almost nothing and cost occupancy.} Going from one A76 thread to four moves the median from 0.2007 to 0.1884\,ms, a 6\,\% gain, while system CPU occupancy rises from 15.9\,\% to 50.3\,\% and the SoC temperature rises by 3.4\,$^\circ$C during the run. For a policy that has to share a core with sensing and telemetry, single-threaded is the correct configuration, and we use it for every subsequent measurement.
+
+\emph{The NPU loses at this size under either convention.} On the tight-loop path of the rerun, INT8 costs 1.084\,ms at the median and 1.692\,ms at the 99th percentile, and FP16 1.178 and 1.391\,ms, against 0.202 and 0.219\,ms for one A76 thread: the CPU is 5.4 times faster. The \code{nobd} rows of Table~\ref{tab:micro} time an unbatched export fed a bare sample; that row is a diagnostic artefact, not a deployment path, as Section~\ref{sec:inputconv} explains, and Section~\ref{sec:res-scale} measures the same 3-D convention over the whole size range, where it changes the ratio at the deployed size (6.4 times) but not the crossover. The tail behaviour is informative: the p99 of the batched NPU path is 1.56 times its median in the rerun (3.8 times in Table~\ref{tab:micro}), whereas the CPU p99 is 1.08 times its median, which is what a fixed per-call cost with occasional queue latency looks like.
+
+\emph{Rebuilding inputs costs more on the NPU than on the CPU.} The \code{prep} column quantifies the difference between a benchmark and a service. Rebuilding three arrays per call adds 20\,\% on the CPU (0.2007 to 0.2421\,ms) but 60\,\% on the NPU (1.1996 to 1.9191\,ms). In the paced service path of Section~\ref{sec:paths} the same two stages cost 0.140\,ms on the CPU and 0.093\,ms on the NPU, i.e.\ 3.3\,\% and 1.6\,\% of a served request, because in that regime it is the inference itself that grows. This is the mechanism behind the phase-one observation that the server-side compute statistic was an order of magnitude above the benchmark statistic.
+
+Two secondary results complete the picture. Batch inference does scale, but only for throughput: batch 8 costs 0.4594\,ms and batch 16 costs 0.7749\,ms, raising per-core throughput from 4973 to 20604 inferences per second, a factor of 4.1, which matters for offline scoring or multi-vehicle fleets and not for a single 20\,Hz pipeline. Three NPU cores driven by three processes raise throughput to 2347 inferences per second from a single-stream 559--705, a factor of 3.4--4.2, which is the one direction in which the accelerator is unambiguously better on this board. The reduced-width variant of the policy saves only 13\,\% on the CPU (0.1738 versus 0.2007\,ms) because the trunk is a small share of the arithmetic, and the hazard predictor alone costs 0.0467\,ms, a quarter of the full policy.
+
+\subsection{Path decomposition A/B/C}\label{sec:paths}
+
+A single-step benchmark answers a narrower question than a deployment asks: it times one inference with nothing else happening, and that is rarely how the number is consumed. We therefore instrumented the three nested paths that a served step actually traverses, on the same artefact and at the same 20\,Hz request rate, changing no system setting (Table~\ref{tab:paths}). Path~A is inference on pre-built tensors, the figure a tight micro-benchmark reports (Eq.~\eqref{eq:pathA}); path~B is the board-side service path per request, which adds request parsing, tensor rebuild, post-processing and reply transmission to the inference (Eq.~\eqref{eq:svc}); path~C adds the host-side shield and the network round trip and is what a control step costs end to end (Eq.~\eqref{eq:pathC}).
+
+\begin{table}[t]
+\centering
+\caption{Path decomposition at the deployed size (368{,}256 MAC), p50\,/\,p99 in milliseconds, rerun campaign. A = inference on pre-built tensors; B = the board-side service path per request, instrumented in five stages; C = the host-side shield plus the network round trip as measured at 20\,Hz. Path~C is the sum of its two measured terms, with the 99th percentile approximated by the sum of the two 99th percentiles. The shield is a host component and is not ported to the board.}
+\label{tab:paths}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{CPU FP32 (ms)} & \multicolumn{2}{c}{NPU INT8 (ms)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Stage & p50 & p99 & p50 & p99 \\
+\midrule
+A: inference, pre-built tensors & 0.202 & 0.219 & 1.084 & 1.692 \\
+\midrule
+B: parse request & 0.081 & 0.195 & 0.053 & 0.146 \\
+B: rebuild tensors & 0.060 & 0.178 & 0.039 & 0.102 \\
+B: inference & 3.822 & 4.205 & 5.588 & 9.669 \\
+B: post-process & 0.052 & 0.116 & 0.031 & 0.081 \\
+B: send reply & 0.147 & 0.204 & 0.081 & 0.167 \\
+B: served request & \textbf{4.182} & \textbf{4.602} & \textbf{5.802} & \textbf{9.989} \\
+\midrule
+Host: shield, 18 candidates & 0.367 & 0.860 & 0.367 & 0.860 \\
+Link: round trip & 4.999 & 5.966 & 6.603 & 10.804 \\
+C: shield $+$ round trip & \textbf{5.366} & \textbf{6.826} & \textbf{6.970} & \textbf{11.664} \\
+\midrule
+Share of 50\,ms, A\,/\,B\,/\,C & \multicolumn{2}{c}{0.4 / 8.4 / 10.7\,\%} & \multicolumn{2}{c}{2.2 / 11.6 / 13.9\,\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{The served request costs twenty times the tight-loop inference on the CPU.} Path~B needs 4.182\,ms at the median against 0.202\,ms on path~A, and 5.802 against 1.084\,ms on the NPU. The ratio does not come from the code that surrounds the inference: parsing and rebuilding cost 0.140\,ms together on the CPU and 0.093\,ms on the NPU, while the inference stage alone grows from 0.202 to 3.822\,ms. Timed back to back with pre-built tensors the same graph needs 0.188\,ms; paced at 20\,Hz the same inference needs 3.70--3.75\,ms. Between requests the cluster idles at 408\,MHz, the governor is \code{ondemand} and was never modified, and at a 5\,\% duty cycle the recorded frequency stays in its lowest operating region; the thirty-minute soaks of Section~\ref{sec:res-thermal} record 408--1104\,MHz. The ten-to-twentyfold difference between the tight-loop and the paced measurement is not attributed in this study: candidate causes are per-request input preparation, runtime scheduling and the frequency governor, and no per-request frequency trace was recorded, so we do not adjudicate between them. The idle gap is a property of the deployment rather than of the graph, and it is invisible to any benchmark that loops without one.
+
+\emph{The device ratio depends on the path.} On path~A the NPU is 5.4 times slower than the CPU, on path~B 1.4 times (5.802 against 4.182\,ms), and on path~C 1.3 times (6.970 against 5.366\,ms). The ranking does not reverse at this size under either reading, but the margin does: the accelerator's size-independent per-call cost is amortised over a much longer paced inference. We therefore quote both conventions and label them: the deployment figure (1.4 times on this path) is the one to budget with, and the tight-loop figure (5.4 times) is the comparison without an idle gap.
+
+\emph{Budget shares.} Against the 50\,ms period of a 20\,Hz pipeline, path~A occupies 0.4\,\%, path~B 8.4\,\% and path~C 10.7\,\% of the period on the CPU path, and 2.2\,\%, 11.6\,\% and 13.9\,\% on the NPU. The host shield contributes 0.367\,ms at the median and 0.860\,ms at the 99th percentile, 0.7\,\% of the period; the rest of path~C is the round trip. A control step therefore consumes about a tenth of its budget end to end on the faster device, and seven eighths of that tenth is the board's served request.
+
+\subsection{End-to-end loop over UDP}\label{sec:res-link}
+
+Table~\ref{tab:udp} and Fig.~\ref{fig:udp} report the full loop of the first campaign. The rerun at 20\,Hz gives 5.26\,ms at the median and 5.87\,ms at the 99th percentile for the CPU path and 6.95/10.35\,ms for the NPU path (Table~\ref{tab:delay}, zero-delay rows), which reproduces the 5.154/5.955\,ms cell of Table~\ref{tab:udp} to within 2\,\%. The empty-network floor is 1.13--1.26\,ms round trip; the CPU policy adds about 4\,ms and the NPU policies 5.4--7.0\,ms. All 12 cells completed 1000 of 1000 steps.
+
+\begin{table}[t]
+\centering
+\caption{Matrix~B1: backend $\times$ control rate, 1000 steps per cell. \emph{over budget} is the fraction of cycles longer than the nominal period. Round trip and cycle are measured on the client clock.}
+\label{tab:udp}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Backend & Hz & ok & \shortstack{hold\\(\%)} & \shortstack{RTT\\p50} & \shortstack{RTT\\p99} & \shortstack{cyc\\p50} & \shortstack{cyc\\p99} & \shortstack{over\\(\%)} & \shortstack{RTT\\max} \\
+\midrule
+\code{cpu\_fp32} & 5 & 1000 & 0.0 & 5.220 & 6.640 & 5.330 & 6.737 & 0.0 & 9.668 \\
+\code{cpu\_fp32} & 10 & 1000 & 0.0 & 5.135 & 5.979 & 5.232 & 6.124 & 0.0 & 15.463 \\
+\code{cpu\_fp32} & 20 & 1000 & 0.0 & 5.154 & 5.955 & 5.239 & 6.058 & 0.0 & 38.112 \\
+\code{echo} & 5 & 1000 & 0.0 & 1.128 & 1.613 & 1.219 & 1.690 & 0.0 & 2.909 \\
+\code{echo} & 10 & 1000 & 0.0 & 1.102 & 1.449 & 1.195 & 1.546 & 0.0 & 2.486 \\
+\code{echo} & 20 & 1000 & 0.0 & 1.262 & 1.591 & 1.366 & 1.696 & 0.0 & 5.061 \\
+\code{npu\_fp16} & 5 & 1000 & 0.0 & 8.120 & 11.264 & 8.240 & 11.402 & 0.0 & 82.310 \\
+\code{npu\_fp16} & 10 & 1000 & 0.0 & 7.907 & 11.125 & 7.995 & 11.230 & 0.0 & 11.402 \\
+\code{npu\_fp16} & 20 & 1000 & 0.0 & 6.677 & 10.058 & 6.779 & 10.209 & 0.0 & 11.844 \\
+\code{npu\_int8} & 5 & 1000 & 0.0 & 8.251 & 11.229 & 8.344 & 11.316 & 0.0 & 101.626 \\
+\code{npu\_int8} & 10 & 1000 & 0.0 & 8.030 & 11.337 & 8.115 & 11.473 & 0.0 & 12.755 \\
+\code{npu\_int8} & 20 & 1000 & 0.0 & 6.718 & 10.707 & 6.833 & 10.820 & 0.0 & 12.151 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/edge_full_udp_rate_delay.png}
+\caption{Left: round trip against control rate for the four backends; the network floor is flat and the policy cost is additive. Right: cycle time against injected delay at 10 and 20\,Hz with the two budget lines, first campaign; the cycle grows one-for-one with the injected value, which is why the tolerance of Eq.~\eqref{eq:tol} halves the headroom. The two-way rerun is Table~\ref{tab:delay}.}
+\label{fig:udp}
+\end{figure}
+
+The decomposition matters, and Section~\ref{sec:paths} measures it stage by stage. Of the 5.26\,ms round trip, 3.822\,ms is the inference as the paced service executes it, 0.23\,ms is request parsing and reply transmission, 0.11\,ms is post-processing, and 1.1--1.3\,ms is the empty-network floor. Two consequences follow. First, the part of the step that the link and the serialisation own is a fraction of a millisecond, so transport-side optimisation has little left to win inside the request. Second, the 3.62\,ms by which the paced inference exceeds the tight-loop 0.202\,ms is a clock setting rather than code, and neither a faster runtime nor a faster network removes it. The NPU is 1.4--2.2\,ms slower end to end at the median and 4.5--5.9\,ms slower at the 99th percentile, so the accelerator loses on the link as well as in the kernel.
+
+\subsection{Delay tolerance with two-way semantics}\label{sec:res-budget}
+
+Delay is the term that actually breaks this loop, and its measurement depends on a convention that has to be stated. A control round trip crosses the link twice, so a symmetric link that adds $d$ in each direction stretches one cycle by $2d$, while an experiment that injects $d$ once per request measures half of that stretch. The rerun of Table~\ref{tab:delay} applies the delay to the round trip, reports the cycle as the controller experiences it, and reads the tolerance through Eq.~\eqref{eq:tol}.
+
+\begin{table}[t]
+\centering
+\caption{Delay sweep with two-way semantics: the injected value is added to the round trip, so each direction carries half of it. \emph{over (\%)} is the share of cycles exceeding the nominal period. 1000 requests per cell, 20\,Hz cells in full and the 10\,Hz cells that bracket the budget. The one-way allowance of Eq.~\eqref{eq:tol} is quoted in the text.}
+\label{tab:delay}
+\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Backend & Hz & delay (ms) & cycle p50 & cycle p99 & over (\%) \\
+\midrule
+\code{cpu\_fp32} & 20 & 0 & 5.26 & 5.87 & 0.0 \\
+\code{cpu\_fp32} & 20 & 10 & 15.31 & 15.77 & 0.0 \\
+\code{cpu\_fp32} & 20 & 25 & 30.29 & 31.57 & 0.1 \\
+\code{cpu\_fp32} & 20 & 50 & 55.39 & 56.18 & 100.0 \\
+\code{npu\_int8} & 20 & 0 & 6.95 & 10.35 & 0.0 \\
+\code{npu\_int8} & 20 & 10 & 16.76 & 20.68 & 0.0 \\
+\code{npu\_int8} & 20 & 25 & 31.65 & 37.02 & 0.0 \\
+\code{npu\_int8} & 20 & 50 & 57.61 & 62.03 & 100.0 \\
+\midrule
+\code{cpu\_fp32} & 10 & 0 & 5.26 & 5.89 & 0.0 \\
+\code{cpu\_fp32} & 10 & 25 & 30.40 & 31.15 & 0.0 \\
+\code{cpu\_fp32} & 10 & 50 & 55.41 & 56.78 & 0.0 \\
+\code{cpu\_fp32} & 10 & 100 & 105.44 & 107.04 & 100.0 \\
+\code{npu\_int8} & 10 & 0 & 8.21 & 11.22 & 0.0 \\
+\code{npu\_int8} & 10 & 25 & 33.37 & 36.85 & 0.0 \\
+\code{npu\_int8} & 10 & 50 & 58.39 & 62.05 & 0.0 \\
+\code{npu\_int8} & 10 & 100 & 108.51 & 112.17 & 100.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pattern is a hard threshold rather than a gradual degradation, and the cycle grows one-for-one with the injected delay. At 20\,Hz the cycle is 5.26\,ms at the median and 5.87\,ms at the 99th percentile with no injected delay, 15.31/15.77\,ms at 10\,ms, 30.29/31.57\,ms at 25\,ms and 55.39/56.18\,ms at 50\,ms, where every step is over budget; at 10\,Hz the budget breaks at 100\,ms. Eq.~\eqref{eq:tol} turns those measurements into a per-direction allowance: 22.4\,ms at the median and 22.1\,ms at the 99th percentile on the CPU path, 21.5 and 19.8\,ms on the NPU path, and 47.4\,ms (CPU) and 45.9\,ms (NPU) at 10\,Hz on the median. Crucially, no delay case lost a request: every cell reports 1000 of 1000 completed steps and zero holds, because a late action is still applied. Delay stretches the loop rather than breaking it; what it breaks is the timing guarantee.
+
+\emph{What this changes with respect to the earlier version.} An earlier version of this analysis injected the delay once per request and compared the injected value directly with the period, concluding that 25\,ms of delay met the 20\,Hz budget while 50\,ms missed it. Under two-way semantics that reading is wrong by a factor of two: the allowance is 22\,ms per direction, so a link with 25\,ms in each direction misses the 20\,Hz budget at the median, and the old ``$\le 25$\,ms one-way'' conclusion is withdrawn. What survives is the shape of the result---a threshold rather than a slope---and the observation that no request is lost when the budget is exceeded.
+
+\subsection{Loss tolerance, datagram size and a closed-loop check}\label{sec:res-loss}
+
+Packet loss behaves differently and, for this system, benignly (Fig.~\ref{fig:loss}). Table~\ref{tab:loss} shows 1, 5 and 10\,\% loss producing 0.7, 4.2 and 9.8\,\% held actions, a ratio of almost exactly one, with zero timeouts and no additional task failure. The shield is what makes this acceptable: the held action was admissible when it was produced, the vehicle is inside its envelope, and the next successful request corrects the trajectory. For a design in which a missing action means a fallback controller takes over, the same loss rate would be a different story.
+
+Table~\ref{tab:lossloop} adds the closed-loop check that link-level counters cannot give. With the policy in the host process, the shield in the loop and 0, 1, 5 and 10\,\% of requests discarded, 20 episodes per cell (five seeds, four episodes each) leave success at 0.85 and safe success at 0.70 in all four cells, intrusion rate between 0.0541 and 0.0573, minimum clearance between 0.530 and 0.539\,km, and episode length between 686 and 690 steps. Nothing in this sweep separates from the others at this sample size: 20 episodes bound neither equivalence nor a small effect, so we report no change detected rather than invariance. The mechanism is the one above---a held action is still admissible to the shield---and it is why the transport can be best effort.
+
+\begin{table}[t]
+\centering
+\caption{Closed-loop loss sweep: 20 episodes per cell (five seeds, four episodes each), policy in the host process, shield in the loop, requests discarded at the stated rate. Episode-level means over the 20 episodes.}
+\label{tab:lossloop}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Loss (\%) & episodes & success & safe & intrusion & clearance (km) & steps \\
+\midrule
+0 & 20 & 0.85 & 0.70 & 0.0564 & 0.538 & 690 \\
+1 & 20 & 0.85 & 0.70 & 0.0573 & 0.530 & 690 \\
+5 & 20 & 0.85 & 0.70 & 0.0550 & 0.539 & 689 \\
+10 & 20 & 0.85 & 0.70 & 0.0541 & 0.537 & 686 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Matrix~B3: injected request loss. A lost request produces no action and the previous action is held; timeouts are counted separately and were zero in every cell.}
+\label{tab:loss}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Backend & Hz & loss (\%) & ok & hold (\%) & RTT p50 & RTT p99 \\
+\midrule
+\code{cpu\_fp32} & 10 & 0 & 1000 & 0.0 & 5.106 & 5.897 \\
+\code{cpu\_fp32} & 10 & 1 & 993 & 0.7 & 5.095 & 5.776 \\
+\code{cpu\_fp32} & 10 & 5 & 958 & 4.2 & 5.350 & 6.623 \\
+\code{cpu\_fp32} & 10 & 10 & 902 & 9.8 & 5.330 & 7.024 \\
+\code{npu\_int8} & 20 & 0 & 1000 & 0.0 & 6.639 & 11.140 \\
+\code{npu\_int8} & 20 & 1 & 993 & 0.7 & 7.099 & 10.394 \\
+\code{npu\_int8} & 20 & 5 & 958 & 4.2 & 7.189 & 10.329 \\
+\code{npu\_int8} & 20 & 10 & 902 & 9.8 & 7.019 & 11.249 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Datagram size is not a constraint. Table~\ref{tab:size} compares 980\,B, 5304\,B and 10000\,B payloads: the round-trip medians span 4.948 to 5.130\,ms on the CPU path and 6.722 to 6.886\,ms on the NPU path, a spread below 0.3\,ms in the wrong direction to be a bandwidth effect (the compact path is marginally slower because the server must maintain a five-frame ring buffer). On a local gigabit link, compressing the uplink is not a performance measure.
+
+\begin{table}[t]
+\centering
+\caption{Matrix~B4: datagram size at 20\,Hz. \emph{compact} = 1 marks the 980\,B uplink that relies on an onboard history buffer.}
+\label{tab:size}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Backend & compact & bytes & RTT p50 & RTT p99 & cyc p50 \\
+\midrule
+\code{cpu\_fp32} & 1 & 980 & 5.130 & 5.861 & 5.161 \\
+\code{cpu\_fp32} & 0 & 5304 & 4.948 & 5.586 & 5.054 \\
+\code{cpu\_fp32} & 0 & 10000 & 5.038 & 5.562 & 5.137 \\
+\code{echo} & 1 & 980 & 1.351 & 1.688 & 1.399 \\
+\code{echo} & 0 & 5304 & 1.086 & 1.482 & 1.169 \\
+\code{echo} & 0 & 10000 & 1.176 & 1.582 & 1.274 \\
+\code{npu\_int8} & 1 & 980 & 6.722 & 10.292 & 6.766 \\
+\code{npu\_int8} & 0 & 5304 & 6.886 & 11.180 & 6.968 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/edge_full_udp_loss_size.png}
+\caption{Left: injected loss against the held-action rate; the relation is one-to-one and timeouts remain zero. Right: datagram size against round trip, with the empty-network reference; the payload has no measurable effect.}
+\label{fig:loss}
+\end{figure}
+
+\subsection{Thermal behaviour over thirty minutes}\label{sec:res-thermal}
+
+Table~\ref{tab:thermal} and Fig.~\ref{fig:thermal} report the two soaks. At 10\,Hz the run completed 17999 of 18000 steps; the single miss is the client's late-reply artefact described below, not a board event. At 20\,Hz all 36000 steps completed. The mean SoC temperature \emph{fell} from 28.43 to 28.12\,$^\circ$C in the first run and from 28.01 to 27.88\,$^\circ$C in the second, with a maximum of 28.69\,$^\circ$C; the eight-core mean frequency stayed inside 408--1104\,MHz, so the governor never left its lowest operating region, and the passive heatsink was never active because the fan pulse-width is zero throughout.
+
+\begin{table}[t]
+\centering
+\caption{Matrix~C: two thirty-minute soaks on the CPU path. Temperature is the mean over all thermal zones, sampled every 10\,s; \emph{compute} is the server-side per-request arithmetic as measured by the service.}
+\label{tab:thermal}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Quantity & 10\,Hz & 20\,Hz \\
+\midrule
+Steps attempted / completed & 18000 / 17999 & 36000 / 36000 \\
+Held actions (\%) & 0.01 & 0.00 \\
+RTT p50 / p99 (ms) & 5.323 / 6.419 & 5.165 / 5.702 \\
+SoC temperature, first / last ($^\circ$C) & 28.43 / 28.12 & 28.01 / 27.88 \\
+SoC temperature, maximum ($^\circ$C) & 28.69 & 28.56 \\
+Core frequency, minimum / maximum (MHz) & 408 / 1104 & 408 / 1104 \\
+Server compute, first / last (ms) & 3.901 / 4.007 & 3.103 / 3.242 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/edge_full_thermal_drift.png}
+\caption{Thirty-minute soaks at 10 and 20\,Hz: SoC temperature, core frequency and per-request compute against time. Neither temperature nor latency drifts; the duty cycle is far too low to heat the package.}
+\label{fig:thermal}
+\end{figure}
+
+The server-side compute figure deserves an explanation, because it is thirteen to seventeen times the micro-benchmark value. In the soaks the governor stays at \code{ondemand} and the recorded core frequency is 408--1104\,MHz, whereas back-to-back inference is recorded at 1566--2256\,MHz, and the same code that costs 0.24\,ms in Matrix~A (with input rebuild) costs 3.1--4.0\,ms here, which is the soak-scale version of the path~A to path~B gap of Section~\ref{sec:paths} (0.202 to 3.822\,ms of inference at the same 20\,Hz pacing). The ten-to-twentyfold difference between the tight-loop and the paced measurement is not attributed in this study: candidate causes are per-request input preparation, runtime scheduling and the frequency governor, and no per-request frequency trace was recorded, so we do not adjudicate between them. The interesting part is not the slowdown but its irrelevance: even at 4.0\,ms, the arithmetic is 8\,\% of the period. The 20\,Hz run also records \emph{lower} compute than the 10\,Hz run, a difference this study does not attribute either.
+
+\subsection{Quantisation and closed-loop behaviour}\label{sec:res-quant}
+
+Table~\ref{tab:quantacc} reports single-step accuracy and Table~\ref{tab:closedloop} the closed-loop consequences, and the two tell different stories. On 500 samples the ONNX FP32 path is numerically indistinguishable from PyTorch; FP16 stays within 0.036\,\% of the reference on average; INT8 executed on the NPU has a mean absolute action error of $1.87\times10^{-2}$ against a mean action magnitude of 0.632, i.e.\ 2.96\,\% mean relative error and 11.63\,\% worst case, with the sign of every component preserved in all 500 samples. The value head is worse, at a mean absolute error of 0.42, which is why we do not use the onboard value output for any thresholding decision.
+
+\begin{table}[t]
+\centering
+\caption{Single-step accuracy on 500 held-out observations. \emph{mean} and \emph{max} relative errors are relative to the PyTorch reference; the sign agreement counts action components whose sign matches. The simulator rows are the converter's own CPU emulation and are listed to show that it is optimistic by roughly a factor of 2.5.}
+\label{tab:quantacc}
+\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Path & \shortstack{max\\$|\Delta\mu|$} & \shortstack{mean\\$|\Delta\mu|$} & \shortstack{rel.\\mean} & \shortstack{rel.\\max} & \shortstack{sign\\(\%)} \\
+\midrule
+ONNX FP32 vs.\ PyTorch & $4.17\times10^{-7}$ & $5.66\times10^{-8}$ & $\approx$0 & $\approx$0 & 100 \\
+RKNN FP16 (simulator) & $1.03\times10^{-3}$ & $2.30\times10^{-4}$ & 0.036 & 0.091 & 100 \\
+RKNN INT8 (simulator) & $9.49\times10^{-2}$ & $7.47\times10^{-3}$ & 1.18 & 8.33 & 100 \\
+RKNN INT8 (NPU, on board) & $1.32\times10^{-1}$ & $1.87\times10^{-2}$ & 2.96 & 11.63 & 100 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Matrix~D: 50 paired episodes per backend on identical scenario seeds. \emph{clearance} is the minimum distance to a hazard boundary; \emph{action ms} is the client-observed per-step latency; $|\Delta\mu|$ is the mean absolute action deviation from the reference over the episode.}
+\label{tab:closedloop}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}rrrrrrrr@{}}
+\toprule
+Backend & success & safe & intrusion & \shortstack{clearance\\(km)} & \shortstack{energy\\(Wh)} & steps & \shortstack{action\\(ms)} & $|\Delta\mu|$ \\
+\midrule
+PyTorch (host) & 0.940 & 0.880 & 0.0303 & 0.607 & 94.87 & 676 & -- & 0.00000 \\
+ONNX FP32 (board, UDP) & 0.940 & 0.880 & 0.0303 & 0.607 & 94.87 & 676 & 2.333 & 0.00015 \\
+RKNN INT8 (NPU) & 0.940 & 0.880 & 0.0295 & 0.552 & 82.92 & 622 & 3.885 & 0.25922 \\
+RKNN FP16 (NPU) & 0.940 & 0.900 & 0.0269 & 0.612 & 95.09 & 679 & 3.676 & 0.03056 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/edge_full_closedloop_quant.png}
+\caption{Matrix~D. Left: mission metrics per backend, paired by scenario. Right: action deviation and minimum clearance. INT8 keeps the task-level outcome identical, 47 successes out of 50 in both arms, while losing 9.1\,\% of the minimum clearance (paired 95\,\% CI [$-13.0, -5.4$]\,\%); FP16 is essentially lossless.}
+\label{fig:closedloop}
+\end{figure}
+
+In closed loop the four backends agree on success: 47 of the 50 paired episodes succeed in every row (0.94), with the same three timed-out episodes failing. The ONNX FP32 path over the network reproduces the in-process PyTorch row on every metric, including energy and episode length, with a mean action deviation of $1.5\times10^{-4}$; the serialisation, the UDP transport and the ONNX runtime are therefore exonerated, and the remaining differences are quantisation. INT8 keeps the success rate and the safe-success rate but changes the trajectory (Fig.~\ref{fig:closedloop}): the minimum clearance falls from 0.607 to 0.552\,km, a 9.1\,\% reduction, while episode length falls 8\,\% and energy falls 12.6\,\% (82.92 versus 94.87\,Wh). The interpretation is that the quantised action error makes the vehicle cut corners---it flies a shorter, cheaper, closer path. FP16 behaves as an almost lossless option: clearance 0.612\,km, safe success 0.90, energy 95.09\,Wh, mean action deviation 0.031.
+
+Because the episodes are paired by scenario we can put an interval around those point estimates. A paired bootstrap with 10{,}000 resamples over the 50 pairs gives a 95\,\% interval of $[-13.0\,\%, -5.4\,\%]$ on the relative change in minimum clearance (absolute change $-0.055$\,km, interval $[-0.079, -0.033]$) with a standardised paired difference of $d_z = -0.66$, and that interval lies entirely below zero. The same procedure returns an interval of zero width for the success rate, because all 50 pairs agree, 47 successes in the INT8 arm and 47 in the FP32 arm. We report that as no difference detected. It is not a demonstration of equivalence: 50 paired episodes cannot bound a difference of a few percentage points in either direction, so the wording stays at ``no difference detected'' and no equivalence is claimed.
+
+We stress two reading rules. First, the $|\Delta\mu|$ column of Table~\ref{tab:closedloop} is a closed-loop divergence, not a per-step error: a small per-step error integrates into a larger trajectory difference, and the two numbers (0.259 here versus $1.87\times10^{-2}$ in Table~\ref{tab:quantacc}) must not be conflated. Second, a comparison that stops at the success rate would conclude that INT8 is free. It is not: it is free in mission outcome and expensive in safety margin, which is the metric that matters when the shield's job is to keep the airframe out of icing cloud.
+
+\subsection{Normalised cost per MAC and the NPU crossover}\label{sec:res-norm}\label{sec:res-scale}
+
+Table~\ref{tab:norm} divides the measured latencies by the graph's 368{,}256 MACs. On the tight-loop path a single x86 core costs 0.177\,ns per MAC and a single A76 core 0.549\,ns, a factor of 3.1; INT8 on the NPU costs 2.945\,ns, that is 5.4 times the A76 core and 16.6 times the x86 core, so the normalised cost per MAC is \emph{higher}, not lower, and at this size the accelerator is slower per MAC than either CPU. Per served request the same division gives 11.4\,ns/MAC on the CPU path and 15.8\,ns/MAC on the INT8 path (Section~\ref{sec:paths}), so the ratio between the two devices is 1.4 under the deployment convention and 5.4 under the tight-loop convention. The two families of numbers answer different questions and are not interchangeable: 5.4 and 16.6 are normalised costs on the tight-loop path, 1.4 is the absolute served-request ratio of Table~\ref{tab:paths}, and both say the same thing, namely that the CPU wins at this size.
+
+\begin{table}[t]
+\centering
+\caption{Normalised cost. Latency is the median; MACs are 368{,}256 for the full policy, so ns/MAC is latency divided by that count. The last column is relative to one x86 core. The first three rows are path~A (inference on pre-built tensors), the last two path~B (a served request), and the two conventions must not be mixed.}
+\label{tab:norm}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Platform and path & p50 (ms) & ns/MAC & relative \\
+\midrule
+x86-64, one thread, FP32 (A) & 0.0650 & 0.177 & 1.0$\times$ \\
+RK3588S A76, one thread, FP32 (A) & 0.202 & 0.549 & 3.1$\times$ \\
+RK3588S NPU, INT8 (A) & 1.084 & 2.945 & 16.6$\times$ \\
+RK3588S NPU, FP16 (A) & 1.178 & 3.199 & 18.1$\times$ \\
+\midrule
+RK3588S A76, served request (B) & 4.182 & 11.36 & 64.2$\times$ \\
+RK3588S NPU, INT8, served request (B) & 5.802 & 15.76 & 89.0$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 368\,KMAC policy sits at one end of a wide design space, and the ratio measured above is a statement about where in that space the deployment sits rather than a verdict on the accelerator. To locate the crossover we exported five members of the same architecture with the trunk widened and deepened and timed all three backends on each of them, in both calling conventions, on the board (Table~\ref{tab:scale}, Fig.~\ref{fig:scale}). The five variants were produced by the project's own \code{ActorCritic} class with only the width and the depth of the trunk changed and with random weights: the sweep measures latency and nothing else, and no accuracy claim is made for the variants.
+
+\begin{table}[t]
+\centering
+\caption{Model-size scaling, batched 4-D calling convention (path~A, pre-built tensors, 500 iterations after 50 warm-up iterations per cell, measured on the board). Values are p50\,/\,p99 in milliseconds. The variants come from the project's \code{ActorCritic} class with only the trunk width and depth changed; their weights are random, so the table measures latency only and says nothing about the accuracy of the larger models. The unbatched 3-D convention is measured over the same five sizes and summarised in Table~\ref{tab:crossover}.}
+\label{tab:scale}
+\small
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{CPU FP32} & \multicolumn{2}{c}{NPU INT8} & \multicolumn{2}{c}{NPU FP16} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+MACs & p50 & p99 & p50 & p99 & p50 & p99 & INT8/CPU \\
+\midrule
+368{,}256 & 0.202 & 0.219 & 1.084 & 1.692 & 1.178 & 1.391 & 5.4$\times$ \\
+999{,}552 & 0.599 & 0.658 & 1.375 & 1.763 & 1.392 & 1.723 & 2.3$\times$ \\
+4{,}009{,}896 & 1.221 & 2.712 & 1.940 & 2.314 & 3.411 & 4.156 & 1.6$\times$ \\
+15{,}989{,}328 & 4.182 & 4.298 & 4.093 & 4.829 & 5.936 & 7.542 & 0.98$\times$ \\
+63{,}990{,}536 & 15.638 & 15.669 & 9.206 & 10.190 & 15.300 & 17.168 & 0.59$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/edge_full_scaling.png}
+\caption{Latency against model size, both axes logarithmic, from the timing campaign that preceded the rerun of Table~\ref{tab:scale}; the table is the authoritative version of the same sweep and the two agree to within 10\,\% at every point. The three curves are the CPU FP32 path, NPU INT8 and NPU FP16, and the whiskers give the 99th percentile. The dashed horizontal line is the 50\,ms period of a 20\,Hz pipeline, which no point of this sweep exceeds. The dotted vertical lines mark the deployed 368\,KMAC policy and the crossover at about 15--16\,M MAC, above which INT8 is the faster device.}
+\label{fig:scale}
+\end{figure}
+
+\emph{Below one million MACs the CPU wins on both conventions.} At 368{,}256 MACs the A76 thread needs 0.202\,ms at the median and 0.219\,ms at the 99th percentile, while INT8 on the NPU needs 1.084 and 1.692\,ms, so the CPU is 5.4 times faster; at 999{,}552 MACs the margin is 2.3 times (0.599 against 1.375\,ms) and at 4{,}009{,}896 MACs 1.6 times (1.221 against 1.940\,ms). Under the unbatched 3-D convention the same size costs 0.211\,ms on the CPU and 1.342\,ms on INT8, a margin of 6.4 times: the convention moves the small-size ratio by 20\,\% and leaves the ranking alone.
+
+\emph{Both measured exports put the parity point in the same band.} Table~\ref{tab:crossover} puts the two conventions side by side. Eq.~\eqref{eq:parity} returns 15.59\,M MAC for the batched export and 14.83\,M MAC for the unbatched one; at 15{,}989{,}328 MAC INT8 is already faster in both (4.093 against 4.182\,ms batched, 3.823 against 4.159\,ms unbatched), and at 63{,}990{,}536 MAC it needs 58.9\,\% of the CPU time batched and 57.4\,\% unbatched. The two crossings differ by 5\,\%, which is inside the fourfold spacing of the sweep. Both exports measured here put the INT8 parity point at 15--16\,M MAC (15.59\,M for the batched 4-D export, 14.83\,M for the 3-D export). We do not turn this into a general claim about calling conventions: an earlier diagnostic artefact of the same policy without a leading batch axis measured 0.227\,ms at 368\,KMAC in a tight loop, six times faster than the 3-D re-export at the same size (1.342\,ms), and that discrepancy is unexplained. The 0.227\,ms figure is therefore reported as a diagnostic artefact only, never as a deployment latency, and it plays no part in the crossover. The affine fits of Eq.~\eqref{eq:affine} are listed in the same table for completeness only: they return 9.94 and 11.32\,M MAC, below the measured crossing, because a straight line through two decades cannot represent a knee.
+
+\emph{FP16 has no advantage window on this board.} At the largest size FP16 needs 15.300\,ms, 2\,\% faster than the CPU and 1.66 times slower than INT8 (15.300 against 9.206\,ms), and at every smaller size it is the slowest of the three paths (3.411 against 1.221\,ms on the CPU at 4\,M MAC). Its measured crossover is 61.7\,M MAC batched and 55.2\,M unbatched, beyond the range in which a 20\,Hz pipeline of this kind is plausible. FP16 therefore matters here for its accuracy (Section~\ref{sec:res-quant}), not for its speed.
+
+\emph{Cost per MAC falls with size, and it falls much faster on the NPU.} Between 368\,KMAC and 64\,M MAC the CPU moves from 0.549 to 0.244\,ns/MAC, a factor of 2.2, while INT8 moves from 2.945 to 0.144\,ns/MAC, a factor of 20. A large size-independent term dominates the NPU at the low end and has all but disappeared at the high end, which is exactly what the crossover in Fig.~\ref{fig:scale} measures.
+
+\emph{No cell was lost.} All fifteen combinations of five sizes and three backends converted and ran in both conventions: there were no conversion failures and no failed runs, so the sweep is not a survivor set.
+
+\begin{table}[t]
+\centering
+\caption{The two calling conventions side by side. \emph{Measured} is the smallest size at which INT8 enters the one-per-cent band of Eq.~\eqref{eq:parity}; \emph{affine} is the intersection of the two fitted lines of Eq.~\eqref{eq:affine} and is quoted for reference only. The last two columns are the INT8 time as a fraction of the CPU time at the deployed size and at the largest size of the sweep.}
+\label{tab:crossover}
+\footnotesize
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Layout & Convention & \shortstack{INT8\\meas.} & \shortstack{INT8\\fit} & \shortstack{FP16\\meas.} & \shortstack{INT8/CPU\\0.37\,M} & \shortstack{INT8/CPU\\64\,M} \\
+\midrule
+4-D & batched & 15.59\,M & 9.94\,M & 61.7\,M & 5.4 & 0.59 \\
+3-D & unbatched & 14.83\,M & 11.32\,M & 55.2\,M & 6.4 & 0.57 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{CPU contention in the closed loop}\label{sec:res-contention}
+
+A guidance loop shares the board with sensing, telemetry and, on a vehicle, whatever else the flight software schedules. We therefore held between zero and six of the eight cores busy with a spin loop (one \code{while :; do :; done} process per core, pinned with \code{taskset}), left the governor at \code{ondemand} and only recorded it, changed no other system setting, and repeated the 20\,Hz CPU-path loop for five minutes per cell: 6000 steps against a 50\,ms deadline (Table~\ref{tab:contention}).
+
+\begin{table}[t]
+\centering
+\caption{CPU contention at 20\,Hz: five minutes and 6000 steps per cell, deadline 50\,ms, governor \code{ondemand} recorded but never modified, service backend CPU FP32 unpinned. Load is a pinned spin loop, one process per busy core. RTT and cycle in milliseconds; $T_{\max}$ is the hottest thermal zone of the run. The zero-core row is not a contention baseline: its lowest recorded frequency is 408\,MHz, and the cause is not adjudicated here (see text).}
+\label{tab:contention}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Busy cores & ok/6000 & \shortstack{hold\\(\%)} & \shortstack{RTT\\p50/p99} & \shortstack{cycle\\p50/p99} & \shortstack{miss\\(\%)} & \shortstack{$T_{\max}$\\($^\circ$C)} \\
+\midrule
+0 & 5999 & 0.02 & 4.92 / 5.70 & 5.01 / 5.85 & 0.0 & 28.96 \\
+1 & 6000 & 0.00 & 1.60 / 1.99 & 1.70 / 2.13 & 0.0 & 29.75 \\
+2 & 6000 & 0.00 & 1.60 / 2.20 & 1.70 / 2.33 & 0.0 & 31.46 \\
+4 & 6000 & 0.00 & 1.92 / 2.50 & 2.04 / 2.62 & 0.0 & 34.23 \\
+6 & 6000 & 0.00 & 2.07 / 2.54 & 2.16 / 2.65 & 0.0 & 39.37 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One row must be read before the others. With no busy core the round trip is 4.92\,ms at the median, which is \emph{not} the no-contention baseline: at this duty cycle the governor leaves the cluster at 408--1206\,MHz in that cell, whereas every other cell of the sweep records a minimum of 1104\,MHz. The zero-core row is not a contention baseline---its lowest recorded frequency is 408\,MHz, and the cause is not adjudicated here---and it is excluded from the contention comparison; the comparable baseline is one busy core at 1104\,MHz, where the round trip is 1.60\,ms at the median and 1.99\,ms at the 99th percentile.
+
+Against that baseline the loop degrades slowly. Two busy cores leave the median unchanged and add 0.21\,ms to the 99th percentile; four busy cores, still all A55, bring the median to 1.92\,ms; six busy cores, which include both A76, bring it to 2.07\,ms with a 99th percentile of 2.54\,ms. The cycle distribution, which is what the controller experiences, moves from 1.70/2.13\,ms to 2.16/2.65\,ms: the worst cell of the sweep therefore spends 5.3\,\% of a 50\,ms period in the loop, with zero deadline misses and zero held actions in 6000 steps. The temperature rise from 28.96 to 39.37\,$^\circ$C across the sweep is produced by the spin loops themselves and not by the served inference, which occupies 0.4\,\% of the period; the six-core cell also records the highest clock of the sweep (1566--1668\,MHz) because six spinning cores keep the governor at a higher operating point, and its latencies are nevertheless the largest of the comparison.
+
+The single missing step of the whole sweep belongs to the zero-core row: at step 4542 the client logged an absent reply (\code{seq = -1}) and applied the held action. That is one datagram lost and absorbed by the hold mechanism---mid-run, neither a start-up nor a trailing packet, and not a timeout, since the longest cycle of the same cell is 26.69\,ms, well inside the deadline. It is therefore one hold and zero deadline misses.
+
+\section{Discussion and Deployment Lessons}\label{sec:discussion}
+
+\subsection{Why the accelerator loses, and when it would win}
+
+The reversal has two separable sources. The first is workload size: 368{,}256 MACs at an NPU peak of several tera-operations per second is a fraction of a millisecond of arithmetic, so any fixed cost of a few hundred microseconds dominates. The second is what a service does around the graph: parsing the request and rebuilding three input arrays costs 0.140\,ms per request on the CPU path, and that cost is paid whichever device executes the graph. The sweep of Section~\ref{sec:res-scale} shows the same structure from the other side: between 368\,KMAC and 64\,M MAC the NPU's cost per MAC falls by a factor of 20 while the CPU's falls by 2.2, which is the signature of a large size-independent term on the accelerator. Neither source is fixable by better quantisation.
+
+The corollary is a threshold rather than a verdict. An accelerator becomes the right choice when the arithmetic per call grows faster than the fixed per-call cost, i.e.\ above roughly 15--16\,M MAC on this class of board, as measured in Section~\ref{sec:res-scale}, or when the workload is batched. Our throughput measurements support the second route today: batch 16 on the CPU reaches 20604 inferences per second on one thread, and three NPU cores driven concurrently reach 2347, a factor of 3.4--4.2 over one NPU stream. A fleet-level scorer or an offline evaluation harness should therefore use the accelerator; a single guidance loop with a 368\,KMAC policy should not.
+
+\subsection{What actually limits the loop}
+
+The measurements reduce the real-time question to arithmetic that a designer can apply before writing code. On this link the tight-loop inference is 0.202\,ms, the served request 4.182\,ms, the step with the shield and the round trip 5.366\,ms, and the one-way delay allowance 22\,ms. Everything a policy optimiser can win is the 0.202\,ms of arithmetic, 0.4\,\% of the period; the 3.62\,ms by which the paced inference exceeds it is a governor setting that no kernel optimisation recovers, and a single radio retransmission round is one to two orders of magnitude larger than the whole of path~A. What the transport does own is bounded too: parsing and sending are 0.23\,ms of the 4.18\,ms served request.
+
+Two corollaries for system design follow. First, effort should move from the inference to the paced service as a whole: from fixed-interval polling to event-triggered requests, from a stateless service to the stateful form that keeps the five-frame history onboard, and from a best-effort link to one with a bounded jitter budget, while the clock regime is measured rather than assumed. Second, the control loop should be designed to tolerate a stale action by construction, which is what the shield already provides: our loss sweep shows that a held action costs freshness, not mission success.
+
+\subsection{Quantisation as a safety decision}
+
+The closed-loop result is the one most likely to be misread, so we state it plainly. INT8 preserved every mission-level outcome in this evaluation and would pass a deployment checklist written around success rates. It simultaneously reduced the minimum clearance by 9.1\,\% and shortened the flight by 8\,\%, which is a systematic bias toward the inside of a corner, not noise. For a vehicle whose failure modes are icing encounter and terrain proximity, that is the wrong direction, and the mitigation is available: FP16 costs about the same single-step time on this board (1.178 versus 1.084\,ms) and is almost lossless in closed loop. If the accelerator is used at all here, it should be used in FP16. If INT8 is required for another reason, the remedy is to quantise the nine fallback tensors explicitly, or to fine-tune with quantisation-aware training \cite{Jacob2018,Krishnamoorthi2018}, and then to re-run the closed-loop comparison rather than the layer-wise one.
+
+\subsection{Reproducibility checklist}
+
+Table~\ref{tab:repro} condenses the settings that changed our numbers by more than 10\,\%. Every item is a place where a careful reader could reasonably have made a different choice and obtained a different headline.
+
+\begin{table}[t]
+\centering
+\caption{Reproducibility checklist. Each row is an item that changed a reported number by more than 10\,\% or blocked the experiment outright.}
+\label{tab:repro}
+\small
+\begin{tabular}{@{}p{0.26\textwidth}p{0.66\textwidth}@{}}
+\toprule
+Item & What to record and why it matters \\
+\midrule
+Device group & \code{/dev/dri/card1} is owned by \code{video}, not \code{render}; the wrong group yields \code{failed to open rknpu module} and looks like a driver fault. \\
+Toolchain versions & Convert with \code{rknn-toolkit2} 2.3.2 and run with \code{librknnrt} 2.5.0 plus driver 0.9.8; 2.5.0 aborts during build on aarch64. \\
+Batch dimension & State which artefact was timed. A diagnostic export without the batch axis, fed a bare sample, is not the deployment path and is several times faster; the two must not be quoted in one comparison (Section~\ref{sec:inputconv}). \\
+Layout & The runtime wants NCHW and repacks to NHWC on every call; pre-arranging the buffer recovers about 0.1\,ms, which is a layout effect and not the explanation of the CPU--NPU gap. \\
+Input reuse & Say whether buffers are rebuilt per call; this is 20\,\% on the CPU and 60\,\% on the NPU. \\
+Governor & \code{ondemand} at a 4--8\,\% duty cycle yields 3.1--4.0\,ms per request in the soak and 3.70--3.75\,ms in the paced rerun, versus 0.19--0.24\,ms back to back; record the governor and the observed clock. \\
+Working point & Report the median \emph{and} the 99th percentile; on the paced service path the NPU p99 is 1.7 times its median, and under a different runtime it can be several times. \\
+Calibration set & 500 samples from six pilot episodes, one seed; accuracy does not transfer across seeds without re-checking. \\
+Power sensing & This board exposes no usable channel; the honest statement is that energy was not measured, not an estimate. \\
+Client artefacts & Pacing adds about 2.5\,ms to the round trip and a late reply can be read as the next one; filter by sequence number before reporting. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Design observations (single platform)}
+
+Four observations from this board and this policy. Each is stated with the boundary inside which it was measured, and none is offered as a universal threshold.
+
+\emph{Select the backend at a measured crossover, not at the nominal TOPS rating.} At 368\,KMAC the policy needs 0.202\,ms on one CPU thread against 1.084\,ms on the NPU, 5.4 times the other way, and the two paths enter the one-per-cent band only near 15--16\,M MAC, with INT8 1.7 times faster at 64\,M MAC (Section~\ref{sec:res-scale}). Designers should time both backends on their service path before committing, because a nominal TOPS figure does not locate the crossing. Observed on this board and this policy; not a universal threshold---a runtime with a smaller per-call cost would move the crossing down and a wider graph would move it up.
+
+\emph{Budget the service path, not the kernel.} The time a step spends is $T_B = T_{\mathrm{parse}} + T_{\mathrm{prep}} + T_{\mathrm{infer}} + T_{\mathrm{post}} + T_{\mathrm{send}}$ (Eq.~\eqref{eq:svc}), and the measured ratio to the tight-loop inference is 20 on this board (4.182 against 0.202\,ms); the four small stages together account for only 0.34\,ms of it, and the remainder is not attributed to a specific mechanism here (Section~\ref{sec:limits}). Observed on this board; not a universal threshold---a governor that holds its maximum clock at a 5\,\% duty cycle reports the tight-loop number instead.
+
+\emph{Treat quantisation as a safety parameter, not only as a speedup.} INT8 moved the minimum clearance from 0.607 to 0.552\,km, $-9.1$\,\% with a paired 95\,\% interval of $[-13.0, -5.4]$\,\% over $n = 50$ episodes, while successes stayed at 47 of 50 in both arms; FP16 returns 0.612\,km almost free. Observed on this policy and this checkpoint; not a universal threshold---the size of the margin loss is a property of the quantised graph and of the mission.
+
+\emph{Real-time behaviour is a system property, not a per-step compute figure.} At 20\,Hz the served request occupies 8.4\,\% of the period and the step with shield and link 10.7\,\%, and under six busy cores the loop records zero deadline misses with a cycle p99 of 2.65\,ms, 5.3\,\% of the period; what breaks the deadline is link delay, whose one-way allowance is 22\,ms, with 50\,ms missing on every step (Section~\ref{sec:res-budget}). Observed on one board with independent loss and no flight test; not a universal threshold.
+
+\begin{table}[t]
+\centering
+\caption{Backend choice by policy size. Board-level rule of thumb derived from Fig.~\ref{fig:scale} and Table~\ref{tab:scale}; these are not universal thresholds.}
+\label{tab:envelope}
+\small
+\begin{tabular}{@{}p{0.20\textwidth}p{0.62\textwidth}@{}}
+\toprule
+Policy size & Suggested backend \\
+\midrule
+$< 1$\,M MAC & CPU FP32 \\
+1--16\,M MAC & CPU first; NPU only after measurement on the service path \\
+$> 16$\,M MAC & NPU INT8, or FP16 where the safety margin is critical \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:envelope} condenses the first observation into three entries a designer can look up. Taken together, the four observations describe this deployment; their numbers are board-level, the transferable part is the procedure, and none of them is a rule that carries to another board, another policy or another link.
+
+\section{Limitations}\label{sec:limits}
+
+The scope of the claims is bounded by twelve facts, and we prefer to state them than to let a reader discover them.
+
+\emph{Provenance of the policy.} The controller under test comes unchanged from a companion manuscript that is still under review, and this paper evaluates neither its algorithmic novelty nor its training recipe. We make no claim that HAC-PPO is better than, or even different in kind from, an existing shield-only system; the object of study is the deployment measurement. Consistently, the transferability of every number here is bounded by one policy family: a transformer controller, a larger convolutional trunk, a model with data-dependent control flow or a different action parameterisation would change the arithmetic intensity and the fixed-overhead balance, and therefore the crossover point between CPU and NPU.
+
+\emph{The board runs the policy network only.} The candidate-set shield, the three-step rollout it scores and the mission logic are host-side components in this deployment and were not ported to the board. Path~C of Table~\ref{tab:paths} is therefore a host-plus-link figure, and nothing here measures an on-board shield: a board that had to host the shield as well would need the 0.367\,ms it costs at the median to be added to the board's own budget, which we did not measure.
+
+\emph{One board, one policy family, one checkpoint.} All hardware numbers come from a single RK3588S unit and all policy numbers from one trained checkpoint of one architecture. Board-to-board variation in thermal paste, binning and memory speed is unmeasured, and a different checkpoint of the same family would move the closed-loop metrics of Table~\ref{tab:closedloop} by an amount we cannot bound from one sample.
+
+\emph{Governor and DVFS.} The frequency governor was left at \code{ondemand} and only recorded, because the deployment constraint of this study was that no system setting may be changed. Every latency in this paper therefore contains whatever clock the governor chose, and a run under \code{performance} would report a different set of numbers for the same code. The ten-to-twentyfold difference between the tight-loop and the paced measurement is not attributed in this study: candidate causes are per-request input preparation, runtime scheduling and the frequency governor, and no per-request frequency trace was recorded, so we do not adjudicate between them.
+
+\emph{No power measurement.} The board exposes no usable power or current channel, so no energy figure for inference appears in this paper. The watt-hour values in Table~\ref{tab:closedloop} are simulator energies of the vehicle, not board measurements. Any statement about energy efficiency of the CPU versus the NPU path would be fabricated at this stage, and the contention sweep of Section~\ref{sec:res-contention} therefore reports temperature only.
+
+\emph{No flight test.} The experiments run against a procedural simulation, not an aircraft. Icing, gusts and sensor dropout are modelled, but vibration, electromagnetic interference, supply sag and GPS multipath are not.
+
+\emph{Edge-in-the-loop is not full hardware-in-the-loop.} The loop closes over a UDP link between a host and the board, with no flight controller, no actuator dynamics and no real sensor pipeline.
+
+\emph{20\,Hz is an inference and communication pipeline, not a 20\,Hz closed loop.} The simulation advances with a control interval of \code{control\_dt} $=1$\,s, so the closed-loop experiments of Table~\ref{tab:closedloop} and Table~\ref{tab:lossloop} pace at 1\,Hz and the 20\,Hz numbers are a budget analysis of the inference and communication pipeline that a faster loop would use. A closed loop actually clocked at 20\,Hz---policy, shield, plant and link inside one 50\,ms period---is future work, and its results could differ because the shield would then be on the critical path of every step.
+
+\emph{Synthetic workloads.} Hazard fields are procedural and the mission distribution is the benchmark's, not an operational one. The companion manuscript's out-of-distribution results already show that the policy degrades under shifted hazard statistics, and nothing here changes that. The size sweep of Section~\ref{sec:res-scale} is synthetic in a second sense: its five variants are exported from the real \code{ActorCritic} class but carry random weights, so the sweep measures how latency scales with structure and says nothing about what a trained model of that size would achieve.
+
+\emph{Independent loss only.} Packet loss was injected as independent draws per request. We did not model bursty loss of the Gilbert--Elliott kind, so neither the 9.8\,\% hold rate measured at 10\,\% loss nor the flat closed-loop sweep of Table~\ref{tab:lossloop} should be carried over to a channel with memory, where consecutive drops are more likely and a held action ages further.
+
+\emph{One toolchain combination.} Conversion used \code{rknn-toolkit2} 2.3.2 and execution \code{librknnrt} 2.5.0 with driver 0.9.8, because the aarch64 build of 2.5.0 aborts. Both the artefact and the latency are conditional on that pairing; a different combination could change either, and we did not test one.
+
+\emph{Partial hardware characterisation.} The NPU was measured for INT8 and FP16 latency and for INT8 accuracy; FP16 accuracy was measured only in the converter's simulator and in closed loop, and no thirty-minute soak was run on the NPU. Delay and loss were injected in software on the client, not shaped in the kernel, so asymmetric links and jitter with memory are outside the measured envelope.
+
+\emph{One quantisation recipe.} We used the vendor's post-training recipe with 500 calibration samples and did not run quantisation-aware training, explicit quantisation of the fallback tensors, or per-seed calibration. The INT8 safety-margin loss of 9.1\,\% is therefore an upper bound on what a tuned pipeline would show, not a lower bound.
+
+\section{Conclusion}\label{sec:concl}
+
+We measured what happens when a safety-shielded reinforcement-learning guidance policy for weather-modification UAVs is deployed on a single RK3588S computer, with the policy on the board and the shield on the host. Three observations summarise the result, and each is stated with the boundary inside which it was measured. First, the cost of a step depends on the calling regime by a factor of twenty: 0.202\,ms at the median for the tight-loop inference becomes 4.182\,ms for the served request paced at 20\,Hz, a difference this study does not attribute, and the same graph needs 0.188\,ms back to back and 3.70--3.75\,ms when paced. Second, the device ranking does not reverse at this size, but the margin does: the NPU is 5.4 times slower on the tight-loop path and 1.4 times slower on the paced service path, and the measured crossover sits at 15.6\,M MAC under the batched calling convention and 14.8\,M under the unbatched one, some forty times the size of the deployed policy. Third, quantisation is a safety decision rather than a speed one: INT8 keeps the mission outcome at 47 of 50 paired episodes---a difference we do not detect and do not claim to exclude---while cutting the minimum clearance by 9.1\,\% with an interval entirely below zero ($[-13.0, -5.4]$\,\% at 95\,\% confidence), whereas FP16 is almost lossless at about the same single-step time.
+
+What breaks the 50\,ms period is not computation but the link. The served request occupies 8.4\,\% of the period on the CPU path and the step with shield and link 10.7\,\%; the one-way delay allowance at 20\,Hz is 22\,ms, and 50\,ms puts every step over budget, while 10\,\% packet loss becomes 9.8\,\% held actions with no timeout, and a closed-loop loss sweep from 0 to 10\,\% shows no resolvable change in success, clearance or intrusion rate over 20 episodes per cell. The loop also tolerates a busy host: with six of the eight cores held by an external spin loop the cycle 99th percentile is 2.65\,ms, 5.3\,\% of the period, with no deadline miss.
+
+These are observations from one board, one policy family, one checkpoint, a host-side shield and a 1\,s control interval, and we present them as such: they say where the engineering effort belongs in this deployment---the paced service path rather than the kernel or the transport---and they do not establish thresholds that transfer to another board, another policy or another link.
+
+% flush every pending float before the back matter, so that no table or
+% figure can be typeset after the reference list
+\section*{CRediT authorship contribution statement}
+\textbf{Qinghui Xiao:} Conceptualization, Methodology, Software, Investigation, Formal analysis, Writing -- original draft. \textbf{Jie Jia:} Supervision, Project administration, Writing -- review and editing, Funding acquisition. \textbf{Zhen Bin:} Supervision, Resources, Validation, Writing -- review and editing.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Funding}
+This work was supported by the Jiangxi Provincial Natural Science Foundation Meteorological Joint Fund (2026) and the National Natural Science Foundation of China (Grant No. 62366034).
+
+\section*{Data and code availability}
+The raw measurement files (21 micro-benchmark cells, 46 networked cells, two thermal soaks, 200 closed-loop episode rows, thirty model-size timing rows, five contention cells and four x86 reference rows), the figure-generation script and the board-side scripts are archived with the paper. Data and code are available at \url{https://github.com/tomcat-Xiao/PPO-Edge} (commit aac5d77132955243a9e0a46abfd80666860a12d0). Training code is available at \url{https://github.com/tomcat-Xiao/HAC-PPO}; deployment code and data are available at \url{https://github.com/tomcat-Xiao/PPO-Edge}. The companion manuscript that defines the policy, the environment and the shield is under review.
+
+\begin{thebibliography}{99}
+
+\bibitem{Bruintjes1999}
+Bruintjes, R.T. A review of cloud seeding experiments to enhance precipitation and some new prospects. \emph{Bull. Am. Meteorol. Soc.} \textbf{1999}, \emph{80}(5), 805--820. \url{https://doi.org/10.1175/1520-0477(1999)080<0805:AROCSE>2.0.CO;2}
+
+\bibitem{Flossmann2019}
+Flossmann, A.I.; Manton, M.; Abshaev, A.; Bruintjes, R.; Murakami, M.; Prabhakaran, T.; Yao, Z. Review of advances in precipitation enhancement research. \emph{Bull. Am. Meteorol. Soc.} \textbf{2019}, \emph{100}(8), 1465--1480. \doi{10.1175/BAMS-D-18-0160.1}
+
+\bibitem{Knowles2021}
+Knowles, S.; Skidmore, M. Cloud seeding and crops yields: Evaluation of the North Dakota Cloud Modification Project. \emph{Weather Clim. Soc.} \textbf{2021}, \emph{13}(4), 885--898. \doi{10.1175/WCAS-D-21-0010.1}
+
+\bibitem{Wan2023}
+Wan, X.; Zhou, S.; Fan, Z. Comprehensive efficiency evaluation of aircraft artificial cloud seeding in Hunan Province, China, based on numerical simulation catalytic method. \emph{Atmosphere} \textbf{2023}, \emph{14}(7), 1187. \doi{10.3390/atmos14071187}
+
+\bibitem{Pruppacher2010}
+Pruppacher, H.R.; Klett, J.D. \emph{Microphysics of Clouds and Precipitation}, 2nd ed.; Springer: Dordrecht, The Netherlands, 2010. \doi{10.1007/978-0-306-48100-0}
+
+\bibitem{Muhammed2022}
+Muhammed, M.; Virk, M.S. Ice accretion on fixed-wing unmanned aerial vehicle---a review study. \emph{Drones} \textbf{2022}, \emph{6}(4), 86. \doi{10.3390/drones6040086}
+
+\bibitem{Han2023}
+Han, N.; Siddique, M.A.; Zhang, Z.; Tian, L.; Hu, H.; Hu, H. A flight-testing campaign to examine inflight icing characteristics and its effects on the flight performance of an unmanned-aerial-vehicle. \emph{Cold Reg. Sci. Technol.} \textbf{2023}, \emph{207}, 103775. \doi{10.1016/j.coldregions.2023.103775}
+
+\bibitem{Muller2023}
+M{\"u}ller, N.C.; L{\o}w-Hansen, B.; Borup, K.T.; Hann, R. UAV icing: Development of an ice protection system for the propeller of a small UAV. \emph{Cold Reg. Sci. Technol.} \textbf{2023}, \emph{213}, 103938. \doi{10.1016/j.coldregions.2023.103938}
+
+\bibitem{Sandler2018}
+Sandler, M.; Howard, A.; Zhu, M.; Zhmoginov, A.; Chen, L.-C. MobileNetV2: Inverted residuals and linear bottlenecks. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, Salt Lake City, UT, USA, 2018; pp. 4510--4520. \doi{10.1109/CVPR.2018.00474}
+
+\bibitem{Altman1999}
+Altman, E. \emph{Constrained Markov Decision Processes}; Stochastic Modeling Series; Chapman \& Hall/CRC: Boca Raton, FL, USA, 1999 (reissued by Routledge, 2021). \doi{10.1201/9781315140223}
+
+\bibitem{Achiam2017}
+Achiam, J.; Held, D.; Tamar, A.; Abbeel, P. Constrained policy optimization. In \emph{Proceedings of the 34th International Conference on Machine Learning (ICML)}, Sydney, Australia, 2017; PMLR 70, pp. 22--31. \url{https://proceedings.mlr.press/v70/achiam17a.html}
+
+\bibitem{Zhao2023}
+Zhao, W.; He, T.; Chen, R.; Wei, T.; Liu, C. State-wise safe reinforcement learning: A survey. In \emph{Proceedings of the 32nd International Joint Conference on Artificial Intelligence (IJCAI)}, Macao, China, 2023; pp. 6814--6822. \doi{10.24963/ijcai.2023/763}
+
+\bibitem{Rockafellar2000}
+Rockafellar, R.T.; Uryasev, S. Optimization of conditional value-at-risk. \emph{J. Risk} \textbf{2000}, \emph{2}(3), 21--41. \doi{10.21314/JOR.2000.038}
+
+\bibitem{Kim2022}
+Kim, D.; Oh, S. TRC: Trust region conditional value at risk for safe reinforcement learning. \emph{IEEE Robot. Autom. Lett.} \textbf{2022}, \emph{7}(2), 2621--2628. \doi{10.1109/LRA.2022.3141829}
+
+\bibitem{Chow2017}
+Chow, Y.; Ghavamzadeh, M.; Janson, L.; Pavone, M. Risk-constrained reinforcement learning with percentile risk criteria. \emph{J. Mach. Learn. Res.} \textbf{2018}, \emph{18}(167), 1--51. \url{https://jmlr.org/papers/v18/15-636.html}
+
+\bibitem{Zhang2025}
+Zhang, Q.; Leng, S.; Ma, X.; Liu, Q.; Wang, X.; Liang, B.; Liu, Y.; Yang, J. CVaR-constrained policy optimization for safe reinforcement learning. \emph{IEEE Trans. Neural Netw. Learn. Syst.} \textbf{2025}, \emph{36}(1), 830--841. \doi{10.1109/TNNLS.2023.3331304}
+
+\bibitem{Yang2023}
+Yang, Q.; Sim{\~a}o, T.D.; Tindemans, S.H.; Spaan, M.T.J. Safety-constrained reinforcement learning with a distributional safety critic. \emph{Mach. Learn.} \textbf{2023}, \emph{112}(3), 859--887. \doi{10.1007/s10994-022-06187-8}
+
+\bibitem{Alshiekh2018}
+Alshiekh, M.; Bloem, R.; Ehlers, R.; K{\"o}nighofer, B.; Niekum, S.; Topcu, U. Safe reinforcement learning via shielding. \emph{Proc. AAAI Conf. Artif. Intell.} \textbf{2018}, \emph{32}(1). \doi{10.1609/aaai.v32i1.11797}
+
+\bibitem{Ames2017}
+Ames, A.D.; Xu, X.; Grizzle, J.W.; Tabuada, P. Control barrier function based quadratic programs for safety critical systems. \emph{IEEE Trans. Autom. Control} \textbf{2017}, \emph{62}(8), 3861--3876. \doi{10.1109/TAC.2016.2638961}
+
+\bibitem{Khatib1986}
+Khatib, O. Real-time obstacle avoidance for manipulators and mobile robots. \emph{Int. J. Robot. Res.} \textbf{1986}, \emph{5}(1), 90--98. \doi{10.1177/027836498600500106}
+
+\bibitem{Fox1997}
+Fox, D.; Burgard, W.; Thrun, S. The dynamic window approach to collision avoidance. \emph{IEEE Robot. Autom. Mag.} \textbf{1997}, \emph{4}(1), 23--33. \doi{10.1109/100.580977}
+
+\bibitem{Wang2023}
+Wang, X.; Cheng, M.; Zhang, S.; Gong, H. Multi-UAV cooperative obstacle avoidance of 3D vector field histogram plus and dynamic window approach. \emph{Drones} \textbf{2023}, \emph{7}(8), 504. \doi{10.3390/drones7080504}
+
+\bibitem{Chang2025}
+Chang, X.; Wang, J.; Li, K.; Zhang, X.; Tang, Q. Research on multi-UAV autonomous obstacle avoidance algorithm integrating improved dynamic window approach and ORCA. \emph{Sci. Rep.} \textbf{2025}, \emph{15}, 14646. \doi{10.1038/s41598-025-99111-8}
+
+\bibitem{Hart1968}
+Hart, P.E.; Nilsson, N.J.; Raphael, B. A formal basis for the heuristic determination of minimum cost paths. \emph{IEEE Trans. Syst. Sci. Cybern.} \textbf{1968}, \emph{4}(2), 100--107. \doi{10.1109/TSSC.1968.300136}
+
+\bibitem{Karaman2011}
+Karaman, S.; Frazzoli, E. Sampling-based algorithms for optimal motion planning. \emph{Int. J. Robot. Res.} \textbf{2011}, \emph{30}(7), 846--894. \doi{10.1177/0278364911406761}
+
+\bibitem{Mayne2000}
+Mayne, D.Q.; Rawlings, J.B.; Rao, C.V.; Scokaert, P.O.M. Constrained model predictive control: Stability and optimality. \emph{Automatica} \textbf{2000}, \emph{36}(6), 789--814. \doi{10.1016/S0005-1098(99)00214-9}
+
+\bibitem{Cao2025}
+Cao, L.; Chi, H. Dynamic obstacle avoidance of UAV using chance constrained model predictive control. \emph{Optim. Control Appl. Methods} \textbf{2025}, \emph{46}(5), 1914--1931. \doi{10.1002/oca.3298}
+
+\bibitem{Wang2025}
+Wang, D.; Mu, L.; Wang, B.; Li, Q.; Xue, X. UAV obstacle avoidance algorithm based on model predictive control and control barrier functions. \emph{IFAC-PapersOnLine} \textbf{2025}, \emph{59}(20), 405--410. \doi{10.1016/j.ifacol.2025.11.184}
+
+\bibitem{Fiorio2025}
+Fiorio, M.; Galatolo, R.; Di Rito, G. Development and experimental validation of a sense-and-avoid system for a mini-UAV. \emph{Drones} \textbf{2025}, \emph{9}(2), 96. \doi{10.3390/drones9020096}
+
+\bibitem{Huang2025}
+Huang, Y.-H.; Liu, E.-J.; Wu, B.-C.; Ning, Y.-J. Safe UAV control against wind disturbances via demonstration-guided reinforcement learning. \emph{Drones} \textbf{2026}, \emph{10}(1), 2. \doi{10.3390/drones10010002}
+
+\bibitem{Shafique2021}
+Shafique, M.; Theocharides, T.; Reddy, V.J.; Murmann, B. TinyML: Current progress, research challenges, and future roadmap. In \emph{Proceedings of the 58th ACM/IEEE Design Automation Conference (DAC)}, San Francisco, CA, USA, 2021; pp. 1303--1306. \doi{10.1109/DAC18074.2021.9586232}
+
+\bibitem{Banbury2021}
+Banbury, C.; Reddi, V.J.; Torelli, P.; Holleman, J.; Jeffries, N.; Kiraly, C.; Montino, P.; Kanter, D.; Ahmed, S.; Pau, D.; et al. MLPerf Tiny benchmark. \emph{arXiv} \textbf{2021}, arXiv:2106.07597. \url{https://arxiv.org/abs/2106.07597}
+
+\bibitem{MCUNet2020}
+Lin, J.; Chen, W.-M.; Lin, Y.; Cohn, J.; Gan, C.; Han, S. MCUNet: Tiny deep learning on IoT devices. In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2020; vol.~33. \url{https://arxiv.org/abs/2007.10319}
+
+\bibitem{Ning2024}
+Ning, Z.; Hu, H.; Wang, X.; Guo, L.; Guo, S.; Wang, G.; Gao, X. Mobile edge computing and machine learning in the Internet of Unmanned Aerial Vehicles: A survey. \emph{ACM Comput. Surv.} \textbf{2024}, \emph{56}(1), 1--31. \doi{10.1145/3604933}
+
+\bibitem{Jacob2018}
+Jacob, B.; Kligys, S.; Chen, B.; Zhu, M.; Tang, M.; Howard, A.; Adam, H.; Kalenichenko, D. Quantization and training of neural networks for efficient integer-arithmetic-only inference. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, Salt Lake City, UT, USA, 2018; pp. 2704--2713. \doi{10.1109/CVPR.2018.00286}
+
+\bibitem{Krishnamoorthi2018}
+Krishnamoorthi, R. Quantizing deep convolutional networks for efficient inference: A whitepaper. \emph{arXiv} \textbf{2018}, arXiv:1806.08342. \url{https://arxiv.org/abs/1806.08342}
+
+\bibitem{Gholami2021}
+Gholami, A.; Kim, S.; Dong, Z.; Yao, Z.; Mahoney, M.W.; Keutzer, K. A survey of quantization methods for efficient neural network inference. \emph{arXiv} \textbf{2021}, arXiv:2103.13630. \url{https://arxiv.org/abs/2103.13630}
+
+\bibitem{Hoefler2015}
+Hoefler, T.; Belli, R. Scientific benchmarking of parallel computing systems: Twelve ways to tell the masses when reporting performance results. In \emph{Proceedings of the International Conference for High Performance Computing, Networking, Storage and Analysis (SC)}, Austin, TX, USA, 2015; pp. 1--12. \doi{10.1145/2807591.2807644}
+
+\bibitem{Georges2007}
+Georges, A.; Buytaert, D.; Eeckhout, L. Statistically rigorous Java performance evaluation. In \emph{Proceedings of the 22nd ACM SIGPLAN Conference on Object-Oriented Programming Systems and Applications (OOPSLA)}, Montreal, QC, Canada, 2007; pp. 57--76. \doi{10.1145/1297027.1297033}
+
+\bibitem{RKNNToolkit2}
+Rockchip. \emph{RKNN-Toolkit2: A software development kit for neural network inference on Rockchip NPUs}; GitHub repository, 2024. \url{https://github.com/airockchip/rknn-toolkit2}
+
+\bibitem{RKNPU2}
+Rockchip. \emph{RKNPU2: Runtime and driver for the RK3588 neural processing unit}; GitHub repository, 2024. \url{https://github.com/rockchip-linux/rknpu2}
+
+\bibitem{ONNXRuntime}
+Microsoft. \emph{ONNX Runtime: Cross-platform, high performance machine learning inferencing}; GitHub repository, 2024. \url{https://github.com/microsoft/onnxruntime}
+
+
+\bibitem{Huda2022}
+Huda, S.M.A.; Moh, S. Survey on computation offloading in UAV-enabled mobile edge computing. \emph{J. Netw. Comput. Appl.} \textbf{2022}, \emph{201}, 103341. \doi{10.1016/j.jnca.2022.103341}
+
+\bibitem{Cheng2024}
+Cheng, L.; Gu, Y.; Liu, Q.; Yang, L.; Liu, C.; Wang, Y. Advancements in accelerating deep neural network inference on AIoT devices: A survey. \emph{IEEE Trans. Sustain. Comput.} \textbf{2024}, \emph{9}(6), 830--847. \doi{10.1109/TSUSC.2024.3353176}
+
+\bibitem{Qian2025}
+Qian, M.; Wang, Y.; Liu, S.; Xu, Z.; Ji, Z.; Chen, M. Real time wire rope detection method based on Rockchip RK3588. \emph{Sci. Rep.} \textbf{2025}, \emph{15}, 30625. \doi{10.1038/s41598-025-16043-z}
+
+\end{thebibliography}
+
+\end{document}

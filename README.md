@@ -1,17 +1,18 @@
-# HAC-PPO on the edge: deployment characterisation and reproducible benchmark
+# CPU, NPU, and Quantization for Real-Time Edge Inference in Safety-Shielded UAV Guidance: A Measurement Study
 
 Code, measurement data and manuscript sources for
 
-> **Real-Time Edge Deployment of Safety-Shielded Reinforcement Learning for Weather-Modification
-> UAVs: CPU, NPU, and Quantization Trade-offs**
+> **CPU, NPU, and Quantization for Real-Time Edge Inference in Safety-Shielded UAV Guidance:
+> A Measurement Study**
 > Qinghui Xiao, Jie Jia, Zhen Bin — submitted to *Journal of Systems Architecture*.
+> Corresponding authors: 70582@nchu.edu.cn (Jie Jia), 1823373407@qq.com (Zhen Bin).
 
-**This repository is a deployment characterisation and a reproducible benchmark. It proposes no new
-algorithm.** The policy studied here (HAC-PPO: a constrained PPO policy behind a candidate-set safety
-shield) is taken from the companion work; no retraining, fine-tuning or architectural change was made
-for any measurement reported here. What the repository contains is the deployment path, the
-instrumentation, the raw measurements and the scripts that turn them into the figures and tables of
-the paper.
+**This repository is a single-platform measurement study: design observations and a reproducible
+protocol, not universal rules. It proposes no new algorithm.** The policy studied here (HAC-PPO: a
+constrained PPO policy behind a candidate-set safety shield) is taken from the companion work; no
+retraining, fine-tuning or architectural change was made for any measurement reported here. What the
+repository contains is the deployment path, the instrumentation, the raw measurements and the scripts
+that turn them into the figures and tables of the paper.
 
 Companion repository for the training recipe, the ablations and the statistical comparison against
 shield-only baselines: <https://github.com/tomcat-Xiao/HAC-PPO>.
@@ -20,20 +21,32 @@ shield-only baselines: <https://github.com/tomcat-Xiao/HAC-PPO>.
 
 ## What is measured, in one table
 
+Deployed policy: 368,256 MACs, single-threaded Cortex-A76 on the CPU; all values are p50 over the
+retained samples.
+
 | Quantity | Value |
 |---|---|
-| Deployed policy (368,256 MACs), A76 single thread, service path, p50 | **0.191 ms** |
-| Same cell, p99 (share of the 20 Hz period) | 0.206 ms (0.4 %) |
-| INT8 on the NPU, same service path, p50 | **1.253 ms** |
-| NPU / CPU ratio at 368 KMAC | **6.6× slower** on the accelerator |
-| Crossover between the two devices | measured bracket **16–64 M MAC** (INT8 1.7× faster at 64 M MAC); affine fit `M* = 10.7 M MAC` |
-| INT8 vs FP32 minimum clearance | 0.607 → 0.552 km, **−9.1 %**, paired bootstrap 95 % CI **[−13.0, −5.4] %** |
-| 20 Hz loop, 6 busy cores, cycle p99 | **2.65 ms** (5.3 % of the period), 0 deadline misses in 6000 steps |
+| Path A — inference only, input tensors prebuilt | **CPU 0.202 ms / NPU INT8 1.084 ms** |
+| Path B — on-board service path per request (parse, rebuild tensors, infer, post, send) | **CPU 4.182 ms / NPU INT8 5.802 ms** — the NPU is **1.4× slower** here |
+| Path B share of the 20 Hz period (50 ms) | **8.4 %** |
+| Path C — path B plus the host-side shield and the link round trip | **CPU 5.366 ms / NPU INT8 6.970 ms** |
+| INT8 takeover point (measured, 1 % margin) | **4-D layout 15.59 M MAC**, **3-D layout 14.83 M MAC** |
+| INT8 at 64 M MAC relative to the CPU | **58.9 %** of the CPU latency (4-D layout) |
+| INT8 vs FP32 minimum clearance | 0.607 → 0.552 km, **−9.1 %**, paired bootstrap 95 % CI **[−13.0, −5.4] %** (n = 50) |
+| One-way delay tolerance at 20 Hz, derived from the two-way sweep | **≈22 ms** |
+| Closed loop with injected loss 0/1/5/10 % (20 episodes each) | success **0.85**, safe success **0.70** at every level — **no statistical power** at 20 episodes |
+| 6 busy cores, cycle p99 | **2.65 ms** (5.3 % of the period), 0 deadline misses in 6000 steps |
 
-Two reading rules are important and are stated in the paper. First, the 6.6× is an absolute latency
-ratio on one graph, not a per-MAC verdict. Second, the affine crossover fit is a description of the
-five measured sizes only; the discrete measurements, not the fit, bound the crossover, and the paper
-reports both.
+Three reading rules are important and are stated in the paper. First, all of it is one board, one
+policy family and one checkpoint. Second, the 1.4× is an absolute per-request latency ratio on a
+single 0.37 M-MAC graph, not a per-MAC verdict; under a tight-loop convention the same graph shows
+5.4×. Third, the takeover points above are the discrete measured crossings; the affine fit
+(9.9 M and 11.3 M MAC) is reported next to them as a description of the measured sizes only and is
+not used to locate the crossing.
+
+The ≈20× gap between path A and path B on the CPU is **not attributed** to a single mechanism here;
+candidate causes are input preparation, runtime scheduling and frequency scaling. No DVFS-based
+explanation is claimed.
 
 ## Hardware
 
@@ -62,14 +75,21 @@ paper2/                  closed-loop, multi-release and edge drivers
   edge/board/            everything that runs on the board (benchmark, conversion, UDP server)
   edge/full/             the measurement matrices (bench, UDP, thermal, contention, size sweep, figures)
 data/raw/                the CSV/JSON files the figures and tables are built from (no logs)
-figures/                 the seven figures used in the paper
+figures/                 the six figures cited by the paper, plus the superseded normalised-cost figure
 models/                  policy_edge.onnx, predictor_h.onnx and the seed-101 checkpoint actually deployed
-docs/                    HARDWARE.md, REPRODUCE.md, GITHUB_UPLOAD.md
-paper/                   JSA LaTeX sources (body.tex, main.tex, main_review.tex) — no PDF/DOCX
+docs/                    HARDWARE.md, REPRODUCE.md, GITHUB_UPLOAD.md, robust_revision_report.md
+paper/                   manuscript sources and compiled PDFs, per journal (no DOCX)
+  jsa/                   main.tex, body.tex, main_review.tex, highlights.txt, cover_letter.txt, main.pdf
+  en/                    main.tex, main.pdf
+  zh/                    main_zh.tex, main_zh.pdf
+  micpro/                main.tex, body.tex, main_review.tex, highlights.txt, main.pdf, main_review.pdf
+  *.tex, *.txt           superseded flat JSA layout, kept unchanged
 ```
 
-Figures are referenced by the LaTeX sources as `../figures/`, so build the paper from `paper/` with
-`figures/` one level up.
+The LaTeX sources reference `../figures/`, so each per-journal directory resolves that path to
+`paper/figures/`. Build them after copying `figures/` to `paper/figures/` (or from a temporary build
+directory that has `figures/` one level up); the flat `paper/*.tex` files still resolve to the
+repository-level `figures/`.
 
 ## Quick start
 
@@ -149,6 +169,12 @@ python paper2/edge/full/plot_scaling.py     # model-size scaling and the crossov
 * **One board, one policy family, one checkpoint.** All hardware numbers come from a single RK3588S
   unit, and all policy numbers from the seed-101 checkpoint of one architecture. Board-to-board
   variation (binning, thermal paste, memory speed) is unmeasured.
+* **The shield runs on the host.** The board executes the policy network only. The 0.367 ms shield
+  cost of path C is a host-side figure and is not part of the board budget; nothing here supports a
+  claim about an on-board shield.
+* **`control_dt = 1 s`.** The closed-loop experiments advance one decision per second. The 20 Hz
+  budget in the tables is an inference-and-communication pipeline budget, not a 20 Hz closed-loop
+  demonstration; a true 20 Hz loop is left as future work.
 * **No flight test.** The closed loop is edge-in-the-loop over UDP: the simulator runs on a host, the
   policy on the board, and no flight controller is in the loop.
 * **Packet loss is i.i.d.** Loss is injected on the client side by discarding the request, with no
@@ -159,6 +185,9 @@ python paper2/edge/full/plot_scaling.py     # model-size scaling and the crossov
 * **No power measurement.** The board exposes no usable power or current channel; no energy figure
   for inference appears anywhere in the paper. Watt-hours in the closed-loop tables are simulator
   energies of the vehicle.
-* **Affine crossover model.** The fit `T(M) = a + bM` is descriptive inside 0.37–64 M MAC, is not
-  extrapolated, and is reported together with the discrete bracket (16–64 M MAC) rather than
-  reconciled with it.
+* **Affine crossover model.** The fit `T(M) = a + bM` is descriptive inside 0.37–64 M MAC and is not
+  extrapolated. Both the fit (9.9 M and 11.3 M MAC) and the discrete measured 1 % crossings
+  (15.59 M and 14.83 M MAC) are reported; the discrete measurements bound the takeover point and the
+  fit is not used for that.
+* **The twenty-episode loss sweep has no statistical power.** Success 0.85 and safe success 0.70 are
+  the same at 0, 1, 5 and 10 % loss; that is read as "no detectable change", not as equivalence.

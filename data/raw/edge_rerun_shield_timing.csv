@@ -1,0 +1,2 @@
+source,snapshots,candidates,iters,warmup,p50_ms,p95_ms,p99_ms,mean_ms,min_ms,max_ms,includes_policy_forward,note
+host_shield_project,12,18,500,50,0.3669,0.822,0.8596,0.4039,0.3418,1.0273,0,SafetyShield.project on the host: 18 candidates x shield_horizon=2 rollout steps; excludes the policy forward pass
